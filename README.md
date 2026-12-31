@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.2 / eğitim amaçlı prototip.** Taşınabilir matematik ve sentetik EA senaryo testleri geçti; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
+> **Sürüm: 0.3 / eğitim amaçlı prototip.** Taşınabilir matematik ve sentetik EA senaryo testleri geçti; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -25,7 +25,7 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 |---|---|
 | Çok sembol | Tek grafik üzerinde en çok 12 aracı-kurum sembolü; Forex, altın, kripto, endeks, emtia ve uygun diğer MT5 sözleşmeleri |
 | Zaman dilimi | Varsayılan H1; giriş ayarından değiştirilebilir |
-| Trend | EMA 20/50 kesişimi, EMA 200 yön filtresi, RSI teyidi |
+| Trend | Seçilebilir EMA 20/50 kesişimi ve trend içi geri çekilme, EMA 200 yön filtresi, ayarlanabilir RSI teyidi |
 | Volatilite | ATR tabanlı stop mesafesi ve göreli spread filtresi |
 | Risk bazlı lot | Hesap para birimiyle OrderCalcProfit, lot adımına aşağı yuvarlama |
 | Koruma emirleri | Emirle birlikte Stop Loss ve Take Profit, tek yönlü trailing stop |
@@ -42,9 +42,19 @@ Sembolleri aracı kurumunun MT5 Market Watch / Piyasa İzleme ekranındaki **tam
 
 Bot ilk açılışta önce mevcut mumu gözlemler; ilk defa izlediği sembolde yeni mum gelene kadar emir üretmez. İndikatörler yalnızca tamamlanmış mumlardan (shift 1 ve 2) okunur; yeni mumda en çok bir sinyal değerlendirilir. Mum verisi gecikmişse sinyal atlanır.
 
-**Alış:** Hızlı EMA önceki mumda yavaş EMA'nın altında/eşitken son kapanmış mumda üzerine çıkar, son kapanış EMA 200'ün üzerindedir ve RSI 52–70 aralığındadır.
+### Giriş modu
 
-**Satış:** Hızlı EMA yavaş EMA'yı aşağı keser, kapanış EMA 200'ün altındadır, RSI 30–48 aralığındadır ve kısa pozisyona izin verilmiştir.
+| `InpEntryMode` | Giriş tetikleyicisi |
+|---|---|
+| `RT_ENTRY_CROSSOVER` | Hızlı EMA yavaş EMA'yı yeni keser (0.2 sürümüyle aynı strateji) |
+| `RT_ENTRY_PULLBACK` | İki kapanmış mumda hızlı/yavaş EMA sıralaması korunurken fiyat hızlı EMA'yı trend yönünde yeni keser |
+| `RT_ENTRY_BOTH` (varsayılan) | İki tetikleyiciden herhangi biri |
+
+**Alış:** EMA kesişimi veya yükseliş trendinde fiyatın hızlı EMA'nın altından/eşitinden üstüne geçmesi; son kapanış trend EMA'sının üzerinde, RSI varsayılan 52–70 aralığında ve alış izni açık olmalıdır.
+
+**Satış:** EMA aşağı kesişimi veya düşüş trendinde fiyatın hızlı EMA'nın üstünden/eşitinden altına geçmesi; son kapanış trend EMA'sının altında, RSI varsayılan 30–48 aralığında ve satış izni açık olmalıdır.
+
+Yalnızca trendin sürüyor olması sinyal değildir; yeni kapanmış mumda tetikleyici gerekir. Her iki mod da aynı spread, risk, izin ve pozisyon kontrollerinden geçer. Kombine mod sadece deneysel bir demo varsayılanıdır; farklı piyasalarda kârlılığı veya en iyi parametreleri henüz doğrulanmamıştır. Eski kesişim stratejisini karşılaştırmak için `RT_ENTRY_CROSSOVER` seçilebilir.
 
 ATR döneminin varsayılanı 14'tür. Stop mesafesi varsayılan 2 ATR, hedef 2:1 ödül/risk oranıdır. Stop ve hedef fiyatı tick büyüklüğüne ve aracı kurum stop/freeze seviyelerine göre düzenlenir. Trailing stop yalnızca mevcut stopu iyileştirir; geri gevşetmez. Varsayılanlar sadece tekrarlanabilir demo deneyleri içindir.
 
@@ -91,7 +101,10 @@ VPS'in sürekli açık ve bağlantıda kalması, MT5'in çalışır durumda ve i
 | `InpTF` | H1 | Sinyal zaman dilimi |
 | `InpFastEMA` / `InpSlowEMA` / `InpTrendEMA` | 20 / 50 / 200 | Trend EMA dönemleri |
 | `InpRSIPeriod` / `InpATRPeriod` | 14 / 14 | RSI ve ATR dönemleri |
-| `InpAllowShort` | true | Satış sinyallerini değerlendirme |
+| `InpEntryMode` | `RT_ENTRY_BOTH` | Kesişim, geri çekilme veya ikisi |
+| `InpRSIBuyMin` / `InpRSIBuyMax` | 52 / 70 | Alış için dahil RSI aralığı |
+| `InpRSISellMin` / `InpRSISellMax` | 30 / 48 | Satış için dahil RSI aralığı |
+| `InpAllowLong` / `InpAllowShort` | true / true | Alış ve satış sinyallerine ayrı izin |
 | `InpEnableEntries` | **false** | Yalnızca demo veya tester için manuel emir izni |
 | `InpRiskPct` | %0,50 | İşlem başına hedeflenen risk üst sınırı |
 | `InpPortfolioPct` | %1,50 | Toplam tahmini açık risk üst sınırı |
@@ -111,7 +124,7 @@ VPS'in sürekli açık ve bağlantıda kalması, MT5'in çalışır durumda ve i
 | `InpTrailStartATR` / `InpTrailATR` | 1,5 / 2 | Trailing başlangıcı ve mesafesi, ATR katı |
 | `InpMagic` | 26012001 | Botun pozisyon tanımlama numarası |
 
-Risk yüzdeleri giriş doğrulamasıyla sınırlıdır. Ayarların daha yüksek veya daha düşük olması kârlılık anlamına gelmez. Bu değerlerin hiçbiri gerçek para için öneri değildir.
+RSI aralıkları 0–100 içinde, sıralı ve birbirinden ayrık olmalıdır (satış üst sınırı alış alt sınırından düşük). En az bir yön açık olmalıdır. EMA, RSI ve ATR dönemleri 2–2000 arasında doğrulanır; ısınma için en uzun indikatör dönemine üç mum eklenir. Sonsuz ve geçersiz sayısal ayarlar reddedilir. Risk yüzdeleri ve varsayılan limitler 0.2 ile aynıdır. Ayarların daha yüksek veya daha düşük olması kârlılık anlamına gelmez. Bu değerlerin hiçbiri gerçek para için öneri değildir.
 
 ## Test ve doğrulama
 
@@ -121,12 +134,12 @@ Risk yüzdeleri giriş doğrulamasıyla sınırlıdır. Ayarların daha yüksek 
 bash tests/run.sh
 ```
 
-- C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.017 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
-- Python ile 19 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
-- 40 sentetik işlem senaryosu ve 170 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
-- [Sürüm 0.2 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
+- C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.040 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
+- Python ile 22 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
+- 52 sentetik işlem senaryosu ve 210 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- [Sürüm 0.3 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
 - Bunlar MQL5 derleme testi veya backtest değildir.
-- GitHub Actions yapılandırması aynı kontrolleri push/PR olaylarında çalıştıracak şekilde eklenmiştir; çevrim içi koşu doğrulanmadı.
+- GitHub Actions yapılandırması aynı kontrolleri push/PR olaylarında çalıştıracak şekilde eklenmiştir; bu sürümün çevrim içi koşusu Actions sekmesinden doğrulanmalıdır.
 
 ### MT5 üzerinde yapılacak kontroller
 
@@ -160,7 +173,7 @@ tests/
 - Demo ve tester dışında işlem açmaz. Gerçek hesap için sürüm yoktur. Telefon uygulamasının içinde EA çalışmaz.
 - Demo taraması 1 saniyelik timer ile çalışır; Strategy Tester'da ana grafik OnTick olaylarına bağlıdır. Birçok sembolün zaman senkronizasyonu, kotasyonlar ve işlem saatleri broker'a bağlıdır. Çok sembollü test ayrı doğrulanmalıdır.
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.
-- 0.1 sürümünden kalan eski/eksik terminal durum şeması 0.2 tarafından güvenli biçimde reddedilir. Önceki terminal değişkenlerini silerek kilidi sıfırlama; yeni bir ayrı demo hesabıyla ve test planıyla ilerle.
+- 0.1 sürümünden kalan eski/eksik terminal durum şeması 0.2 ve 0.3 tarafından güvenli biçimde reddedilir. Önceki terminal değişkenlerini silerek kilidi sıfırlama; yeni bir ayrı demo hesabıyla ve test planıyla ilerle.
 - Açılış ve stop kapatma işlemlerinde boşluk, kısmi gerçekleşme veya broker reddi olabilir. Gönderilen emir kabul edilse bile pozisyonun açıldığı kesin değildir; konsol ve Journal kontrol edilmelidir. Bekleyen emir varsa yeni giriş engellenir. Trailing stop ağ/terminal çalışırken güncellenir.
 - MT5 grafiği üzerindeki metin paneli vardır; mobil bağımsız panel, Telegram bildirimleri, ekonomik haber takvimi filtresi ve otomatik VPS kurulumu henüz eklenmemiştir.
 - Piyasa verisi, gerçek hesap kimliği, parola, API anahtarı ve aracı kurum bilgileri bu depoya eklenmemelidir.

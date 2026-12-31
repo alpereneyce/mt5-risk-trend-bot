@@ -17,7 +17,7 @@ void reset(bool preserveTerminal=false){
  markets.clear();trade=CTrade{};
  tester=ownsLock=ready=fatal=false;login=0;server=prefix=lockName="";
  dayId=dailyLocked=0;dayStart=peak=0;peakLocked=false;entryLocked=false;guard="Initializing";lastTrade="None";
- InpSymbols="";InpTF=PERIOD_H1;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpAllowShort=true;
+ InpSymbols="";InpTF=PERIOD_H1;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpEntryMode=RT_ENTRY_BOTH;InpRSIBuyMin=52;InpRSIBuyMax=70;InpRSISellMin=30;InpRSISellMax=48;InpAllowLong=true;InpAllowShort=true;
  InpEnableEntries=true;InpRiskPct=.5;InpPortfolioPct=1.5;InpDailyLossPct=2;InpDrawdownPct=8;
  InpMaxPositions=2;InpMaxLot=1;InpMaxFreeMarginPct=20;InpCostBufferPct=10;InpStopATR=2;InpRewardRisk=2;InpMaxSpreadATR=.15;
  InpDeviationPoints=10;InpMaxTickAgeSec=120;InpMaxSignalDelaySec=300;InpTrailing=true;InpTrailStartATR=1.5;InpTrailATR=2;InpMagic=26012001;
@@ -52,8 +52,27 @@ void buy(){
 }
 void sell(){reset();shortSignal();start();newbar();OnTimer();check(mock.positions.size()==1,"sell expected");
  auto p=mock.positions.front();check(p.type==POSITION_TYPE_SELL&&p.sl>p.entry&&p.tp<p.entry,"sell protection");}
-void noShort(){reset();InpAllowShort=false;shortSignal();start();newbar();expectNoEntry("No trend cross");}
-void noCross(){reset();A().fast2=100.3;start();newbar();expectNoEntry("No trend cross");}
+void noShort(){reset();InpAllowShort=false;shortSignal();start();newbar();expectNoEntry("No trend entry");}
+void noCross(){reset();A().fast2=100.3;start();newbar();expectNoEntry("No trend entry");}
+void noLong(){reset();InpAllowLong=false;start();newbar();expectNoEntry("No trend entry");}
+void pullbackSignal(){A().fast2=100.3;A().close2=100.2;}
+void pullbackBuy(){reset();pullbackSignal();start();newbar();OnTimer();
+ check(mock.positions.size()==1&&mock.positions[0].type==POSITION_TYPE_BUY,"pullback buy");
+ mock.positions.clear();OnTimer();check(mock.entries==1,"duplicate same-bar entry");
+ A().close2=101;newbar();OnTimer();check(mock.entries==1,"no repeated trend entry");}
+void pullbackSell(){reset();InpEntryMode=RT_ENTRY_PULLBACK;shortSignal();A().fast2=99.7;A().close2=100;
+ start();newbar();OnTimer();check(mock.positions.size()==1&&mock.positions[0].type==POSITION_TYPE_SELL,"pullback sell");}
+void crossoverOnly(){reset();InpEntryMode=RT_ENTRY_CROSSOVER;pullbackSignal();start();newbar();expectNoEntry("No trend entry");}
+void pullbackOnly(){reset();InpEntryMode=RT_ENTRY_PULLBACK;start();newbar();expectNoEntry("No trend entry");}
+void customRSI(){reset();InpRSIBuyMin=61;start();newbar();expectNoEntry("No trend entry");}
+void widerRSI(){reset();InpRSIBuyMax=80;A().rsi=75;start();newbar();OnTimer();check(mock.entries==1,"configured RSI range ignored");}
+void invalidRSI(){reset();InpRSISellMax=52;check(OnInit()==INIT_PARAMETERS_INCORRECT,"overlapping RSI accepted");}
+void noSides(){reset();InpAllowLong=false;InpAllowShort=false;check(OnInit()==INIT_PARAMETERS_INCORRECT,"no directions accepted");}
+void infiniteParameter(){reset();InpStopATR=std::numeric_limits<double>::infinity();check(OnInit()==INIT_PARAMETERS_INCORRECT,"infinite stop accepted");}
+void badPreviousClose(){reset();A().close2=std::numeric_limits<double>::quiet_NaN();start();newbar();expectNoEntry("Indicators not ready");
+ A().close2=101;OnTimer();check(mock.entries==1,"retry same bar after data recovered");}
+void longerLookback(){reset();InpRSIPeriod=400;start();newbar();expectNoEntry("Indicators not ready");
+ A().bars=403;OnTimer();check(mock.entries==1,"longer RSI warmup did not recover");}
 void late(){reset();start();newbar();mock.time+=InpMaxSignalDelaySec+1;expectNoEntry("Late bar skipped");}
 void stale(){reset();start();newbar();A().tick.time-=InpMaxTickAgeSec+1;expectNoEntry("No fresh quote");}
 void spread(){reset();start();newbar();A().tick.ask=100.10;expectNoEntry("High spread");}
@@ -146,7 +165,11 @@ int main(){
  scenario("real account refusal",realAccount);scenario("contest account refusal",contestAccount);scenario("tester allowed",testerMode);
  scenario("monitor-only default",monitor);scenario("trading permission disabled",permissions);scenario("changed account",changedAccount);
  scenario("invalid settings",invalidInputs);scenario("unknown symbol",invalidSymbol);scenario("indicator warmup retry",warmup);
- scenario("buy and exact risk bound",buy);scenario("sell with SL/TP",sell);scenario("short disabled",noShort);scenario("no new crossover",noCross);
+ scenario("buy and exact risk bound",buy);scenario("sell with SL/TP",sell);scenario("short disabled",noShort);scenario("no fresh entry",noCross);
+ scenario("long disabled",noLong);scenario("fresh pullback and no duplicate",pullbackBuy);scenario("short pullback",pullbackSell);
+ scenario("crossover-only mode",crossoverOnly);scenario("pullback-only mode",pullbackOnly);scenario("custom RSI rejects",customRSI);
+ scenario("custom RSI accepts",widerRSI);scenario("invalid RSI ranges",invalidRSI);scenario("both directions disabled",noSides);
+ scenario("non-finite risk parameter",infiniteParameter);scenario("invalid previous close retry",badPreviousClose);scenario("longer indicator warmup",longerLookback);
  scenario("late candle",late);scenario("stale quote",stale);scenario("wide spread",spread);scenario("minimum lot too large",minLot);
  scenario("not enough margin",margin);scenario("invalid free margin",invalidMargin);scenario("portfolio budget exhausted",portfolioBudget);scenario("post-fill risk violation",fillOverRisk);scenario("disconnected terminal",disconnected);scenario("profit calculator unavailable",noProfitCalc);scenario("unsupported protection order",noStopOrder);
  scenario("pending order",pending);scenario("foreign position isolation",foreign);scenario("simultaneous symbols and dedupe",multi);

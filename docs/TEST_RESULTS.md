@@ -1,4 +1,4 @@
-# RiskTrend v0.2 — Yerel test raporu
+# RiskTrend v0.3 — Yerel test raporu
 
 **Durum:** 31 Aralık 2026, kaynak kod ve taşınabilir testler başarılı.
 MetaEditor ve gerçek MT5 Strategy Tester bu Linux ortamında mevcut değildir; MT5 derlemesi, gerçek tick geçmişi, demo broker bağlantısı, kâr/zarar oranları henüz doğrulanmamıştır.
@@ -15,27 +15,34 @@ Gerekli araçlar: C++17 derleyicisi, Python 3 ve Bash. Testler ağ bağlantısı
 
 | Grup | Başarılı |
 |---|---:|
-| Aynı MQL5 risk matematiği fonksiyonlarında assertion | 2.017 |
-| Yapısal kaynak kontrolü | 19 |
-| Sentetik ana EA senaryosu | 40 |
-| Senaryolardaki assertion | 170 |
+| Aynı MQL5 risk matematiği fonksiyonlarında assertion | 2.040 |
+| Yapısal kaynak kontrolü | 22 |
+| Sentetik ana EA senaryosu | 52 |
+| Senaryolardaki assertion | 210 |
 | Başarısız son kontrol | 0 |
 
-40 senaryo, 170 assertion'ın gruplarıdır; 40'ı ayrıca toplama. Yapısal kontrol ve C++ uyarlaması MT5 derleyicisi yerine geçmez.
+52 senaryo, 210 assertion'ın gruplarıdır; 52'yi ayrıca toplama. Yapısal kontrol ve C++ uyarlaması MT5 derleyicisi yerine geçmez.
 
 ### Sentetik senaryolar
 
 | Grup | Kapsam |
 |---|---|
 | Hesap ve izinler | Gerçek hesap reddi, yarışma hesabı reddi, tester izni, izleme modu, işlem izninin kapalı olması, hesap değişikliği, bağlantı kesintisi |
-| Veriler | Geçersiz ayar/sembol, yetersiz mum ve yeniden deneme, gecikmiş mum, eski kotasyon, sinyal yok, kısa pozisyon kapalı |
-| Alış / satış | Alış ve tahmini risk hesabı, satış ve SL/TP yönleri |
+| Veriler | Geçersiz ayar/sembol, yetersiz mum ve yeniden deneme, geçersiz önceki kapanış, uzun RSI dönemi, gecikmiş mum, eski kotasyon, sinyal yok, yön izinleri |
+| Alış / satış | Alış ve tahmini risk hesabı, satış ve SL/TP yönleri; iki giriş modu ve kombine mod, geri çekilme, tek mumda yinelenen emir engeli, ayarlanabilir RSI |
 | Risk | Spread, minimum lot, yetersiz/geçersiz serbest marjin, toplam portföy bütçesi, gerçekleşme sonrası risk aşımı, kâr hesaplaması başarısız, stop emir türü desteklenmiyor |
 | Emir/pozisyon | Bekleyen emir, yabancı pozisyon, çoklu sembol ve yinelenen sembol, azami pozisyon, açık ret, doğrulanmayan işlem, timeout, PLACED |
 | Kalıcı durum | Günlük kilit ve yeniden başlatma, zirve kilidi, eksik durum, tek instance, durum yazma hatası |
 | Koruma | Long trailing, short trailing, korumasız pozisyonun çıkış denemesi |
 
-## Test sırasında bulunan ve düzeltilen hata
+## V0.3 parametre ve sinyal güncellemesi
+
+- EMA 20/50/200, H1, RSI/ATR 14, stop 2 ATR, hedef/stop oranı 2:1 ve tüm işlem/portföy/kayıp risk varsayılanları aynen korundu.
+- Yeni varsayılan kombine giriş modunda yeni EMA kesişimi veya trend yönünde hızlı EMA'yı yeniden geçen kapanmış fiyat sinyal üretebilir. Yalnızca bir trendin devam etmesi veya henüz kapanmamış mum yeterli değildir.
+- RSI aralıkları ve yön seçimleri doğrulanır. Geçersiz veya sonsuz sayısal parametreler reddedilir. Isınma kontrolü en uzun gösterge dönemine göre yapılır.
+- Yeni 12 sentetik senaryo ve 23 ortak fonksiyon assertion'ı; önceki risk ve emir güvenliği senaryoları da yeniden çalıştırıldı. Parametreler piyasa geçmişi üzerinde optimize edilmedi.
+
+## V0.2 testinde bulunan ve düzeltilen hata
 
 İlk senaryoda sahte broker, ilk emre kabul yanıtı döndürdü ama henüz pozisyon göstermedi. Önceki kod aynı taramada ikinci sembole emir gönderebildi. Bu senaryo v0.1'de başarısız oldu.
 

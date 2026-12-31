@@ -3,7 +3,7 @@ digraph G {
  node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=13,color="#334155",fontcolor="#F1F5F9",fillcolor="#1E293B",margin=".18,.12"];
  edge [fontname="DejaVu Sans",fontsize=11,color="#64748B",fontcolor="#CBD5E1",arrowsize=.72];
  a[label="Yeni mum • önceki iki kapanmış mum"];
- b[label="EMA kesişimi + EMA 200 trendi + RSI"];
+ b[label="Seçilen mod: EMA kesişimi / geri çekilme\nTrend EMA + RSI + yön filtresi"];
  c[label="DEMO / Tester ve işlem izni?",shape=box,fillcolor="#203B52",color="#60A5FA"];
  d[label="Günlük / zirve kayıp kilidi aktif mi?",shape=box,fillcolor="#392C4A",color="#C084FC"];
  e[label="Spread, pozisyon, SL/TP,\nlot ve marjin uygun mu?",shape=box,fillcolor="#392C4A",color="#C084FC"];

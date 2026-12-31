@@ -1,4 +1,4 @@
-# RiskTrend 0.2 — Demo kabul testi
+# RiskTrend 0.3 — Demo kabul testi
 
 Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya gerçek para ile test yapılmaz. Aşağıdaki MT5 maddeleri bu sürümde henüz yürütülmemiştir.
 
@@ -23,6 +23,11 @@ Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya g
 | Marjin yetersiz | Emir yok; risk/margin engeli |
 | Spread / ATR sınırı aşıldı | Emir yok, "High spread" |
 | Sembolün kotasyonu eski | Emir yok |
+| Geçersiz RSI sınırları / iki yön de kapalı | Başlatma reddedilir |
+| Sadece crossover modu | Mevcut trendde yalnızca fiyat geri çekilmesi sinyal üretmez |
+| Sadece pullback modu | Yeni hızlı/yavaş EMA kesişimi tek başına sinyal üretmez |
+| Kombine mod | İki uygun tetikleyiciden biri; aynı mumda ikinci emir yok |
+| Önceki kapanış veya uzun dönem verisi eksik | Emir yok; veri hazır olduğunda (gecikme sınırı içinde) yeniden deneme |
 | Günlük eşik aşıldı | DAILY LOCK; ertesi broker gününde yeniden değerlendirme |
 | Zirve eşik aşıldı | PEAK LOCK; sonraki broker gününde de devam |
 | MT5 yeniden başlatıldı | Günlük/zirve ve belirsiz emir kilidi korunur; ilk yeni mum beklenir |
@@ -42,7 +47,7 @@ Kilitlerin testi için ayrı demo veya Strategy Tester senaryosu kullan; bu test
 4. Model: **Every tick based on real ticks** (varsa). Görsel modda pozisyonların SL/TP ve trailing değişikliklerini kontrol et.
 5. History/equity ve Journal'ı incele; neden emir açılmadığını panelden kontrol et.
 6. Farklı piyasa/kontrat özellikleri olan sembollerde tek tek tekrarla.
-7. Ayrı bir zaman aralığında doğrula; daha sonra doğru broker sembollerini CSV ile çoklu test et. Tester ana sembolünün tick'lerinin diğer sembolleri ne sıklıkla tarattığını kontrol et.
+7. Üç giriş modunu aynı başlangıç sermayesi, risk ayarları, sembol ve maliyetlerle karşılaştır; ardından seçilen parametreleri optimizasyonda kullanılmamış ayrı bir zaman aralığında doğrula; daha sonra doğru broker sembollerini CSV ile çoklu test et. Tester ana sembolünün tick'lerinin diğer sembolleri ne sıklıkla tarattığını kontrol et.
 
 ## 4. Sonuç kaydı
 

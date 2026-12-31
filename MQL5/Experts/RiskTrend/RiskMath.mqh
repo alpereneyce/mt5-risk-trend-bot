@@ -34,12 +34,37 @@ bool RTLimitReached(const double equity,const double baseline,const double pct)
    return baseline>0 && equity<=baseline*(1.0-pct/100.0)+1e-8;
 }
 
+// Select an entry trigger while retaining the long-term trend and RSI filters.
+enum RTEntryMode
+{
+   RT_ENTRY_CROSSOVER=0,  // Fresh fast/slow EMA crossover (v0.2 behaviour)
+   RT_ENTRY_PULLBACK=1,   // Price reclaims the fast EMA in an established trend
+   RT_ENTRY_BOTH=2        // Either entry trigger
+};
+
+bool RTValidSignalSettings(const RTEntryMode mode,const double buyMin,const double buyMax,
+                           const double sellMin,const double sellMax)
+{
+   return (mode==RT_ENTRY_CROSSOVER || mode==RT_ENTRY_PULLBACK || mode==RT_ENTRY_BOTH) &&
+          buyMin>=0 && buyMin<=buyMax && buyMax<=100 &&
+          sellMin>=0 && sellMin<=sellMax && sellMax<=100 && sellMax<buyMin;
+}
+
 int RTTrendSignal(const double fast1,const double fast2,
                   const double slow1,const double slow2,
-                  const double close1,const double trend1,const double rsi1)
+                  const double close1,const double close2,const double trend1,const double rsi1,
+                  const RTEntryMode mode,const double buyMin,const double buyMax,
+                  const double sellMin,const double sellMax)
 {
-   if(fast2<=slow2 && fast1>slow1 && close1>trend1 && rsi1>=52 && rsi1<=70) return 1;
-   if(fast2>=slow2 && fast1<slow1 && close1<trend1 && rsi1<=48 && rsi1>=30) return -1;
+   if(!RTValidSignalSettings(mode,buyMin,buyMax,sellMin,sellMax)) return 0;
+   bool cross=(mode!=RT_ENTRY_PULLBACK);
+   bool pullback=(mode!=RT_ENTRY_CROSSOVER);
+   bool buyCross=cross && fast2<=slow2 && fast1>slow1;
+   bool sellCross=cross && fast2>=slow2 && fast1<slow1;
+   bool buyReclaim=pullback && fast2>slow2 && fast1>slow1 && close2<=fast2 && close1>fast1;
+   bool sellReclaim=pullback && fast2<slow2 && fast1<slow1 && close2>=fast2 && close1<fast1;
+   if((buyCross || buyReclaim) && close1>trend1 && rsi1>=buyMin && rsi1<=buyMax) return 1;
+   if((sellCross || sellReclaim) && close1<trend1 && rsi1>=sellMin && rsi1<=sellMax) return -1;
    return 0;
 }
 #endif

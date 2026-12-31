@@ -1,5 +1,5 @@
-// RiskTrend v0.2 — DEMO + Strategy Tester only. Educational prototype.
-#property version "0.20"
+// RiskTrend v0.3 — DEMO + Strategy Tester only. Educational prototype.
+#property version "0.30"
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
@@ -13,6 +13,12 @@ input int             InpSlowEMA=50;
 input int             InpTrendEMA=200;
 input int             InpRSIPeriod=14;
 input int             InpATRPeriod=14;
+input RTEntryMode     InpEntryMode=RT_ENTRY_BOTH;
+input double          InpRSIBuyMin=52.0;
+input double          InpRSIBuyMax=70.0;
+input double          InpRSISellMin=30.0;
+input double          InpRSISellMax=48.0;
+input bool            InpAllowLong=true;
 input bool            InpAllowShort=true;
 
 input group "02 | Risk controls (demo examples)"
@@ -155,8 +161,17 @@ bool DailyState(const double eq)
 }
 bool ValidInputs()
 {
+   // Reject non-finite values even for parameters with no explicit upper cap.
+   if(!Good(InpRiskPct) || !Good(InpPortfolioPct) || !Good(InpDailyLossPct) ||
+      !Good(InpDrawdownPct) || !Good(InpMaxLot) || !Good(InpMaxFreeMarginPct) ||
+      !Good(InpCostBufferPct) || !Good(InpStopATR) || !Good(InpRewardRisk) ||
+      !Good(InpMaxSpreadATR) || !Good(InpTrailStartATR) || !Good(InpTrailATR) ||
+      !Good(InpRSIBuyMin) || !Good(InpRSIBuyMax) || !Good(InpRSISellMin) ||
+      !Good(InpRSISellMax)) return false;
    return InpFastEMA>=2 && InpSlowEMA>InpFastEMA && InpTrendEMA>InpSlowEMA &&
-     InpTrendEMA<=2000 && InpRSIPeriod>=2 && InpATRPeriod>=2 &&
+     InpTrendEMA<=2000 && InpRSIPeriod>=2 && InpRSIPeriod<=2000 &&
+     InpATRPeriod>=2 && InpATRPeriod<=2000 && (InpAllowLong || InpAllowShort) &&
+     RTValidSignalSettings(InpEntryMode,InpRSIBuyMin,InpRSIBuyMax,InpRSISellMin,InpRSISellMax) &&
      InpRiskPct>0 && InpRiskPct<=1 && InpPortfolioPct>=InpRiskPct && InpPortfolioPct<=3 &&
      InpDailyLossPct>=InpRiskPct && InpDailyLossPct<=5 &&
      InpDrawdownPct>=InpDailyLossPct && InpDrawdownPct<=15 &&
@@ -466,8 +481,12 @@ void Scan(const int i,const bool allow)
    if(Now()-bar>InpMaxSignalDelaySec)
    { markets[i].lastBar=bar; markets[i].status="Late bar skipped"; return; }
    double f1=0,f2=0,s1=0,s2=0,trend=0,rsi=0,atr=0;
-   double close=iClose(s,InpTF,1);
-   if(Bars(s,InpTF)<InpTrendEMA+3 || close<=0 ||
+   double close=iClose(s,InpTF,1), previousClose=iClose(s,InpTF,2);
+   int warmup=InpTrendEMA;
+   if(InpRSIPeriod>warmup) warmup=InpRSIPeriod;
+   if(InpATRPeriod>warmup) warmup=InpATRPeriod;
+   if(Bars(s,InpTF)<warmup+3 || !Good(close) || close<=0 ||
+      !Good(previousClose) || previousClose<=0 ||
       !Buffer(markets[i].fast,1,f1) || !Buffer(markets[i].fast,2,f2) ||
       !Buffer(markets[i].slow,1,s1) || !Buffer(markets[i].slow,2,s2) ||
       !Buffer(markets[i].trend,1,trend) || !Buffer(markets[i].rsi,1,rsi) ||
@@ -475,16 +494,17 @@ void Scan(const int i,const bool allow)
    // Verify all reads still refer to the same closed candles.
    if(iTime(s,InpTF,0)!=bar) return;
    markets[i].lastBar=bar;
-   int signal=RTTrendSignal(f1,f2,s1,s2,close,trend,rsi);
-   if(signal<0 && !InpAllowShort) signal=0;
-   if(signal==0) { markets[i].status="No trend cross"; return; }
+   int signal=RTTrendSignal(f1,f2,s1,s2,close,previousClose,trend,rsi,
+                            InpEntryMode,InpRSIBuyMin,InpRSIBuyMax,InpRSISellMin,InpRSISellMax);
+   if((signal>0 && !InpAllowLong) || (signal<0 && !InpAllowShort)) signal=0;
+   if(signal==0) { markets[i].status="No trend entry"; return; }
    if(!allow) { markets[i].status="Signal; guard blocked"; return; }
    Enter(i,signal,atr);
 }
 void Panel(const double eq)
 {
    if(tester && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   string panel="RiskTrend 0.2 | DEMO ONLY\n"+
+   string panel="RiskTrend 0.3 | DEMO ONLY\n"+
      "Status: "+guard+" | Entries: "+(InpEnableEntries?"ON":"OFF")+"\n"+
      StringFormat("Equity %.2f | Day start %.2f | Peak %.2f\n",eq,dayStart,peak)+
      StringFormat("Daily DD %.2f%% / %.2f%% | Peak DD %.2f%% / %.2f%%\n",

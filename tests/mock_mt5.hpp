@@ -39,7 +39,7 @@ struct MqlTick { double bid=0,ask=0; datetime time=0; };
 struct MockSymbol {
  MqlTick tick{100.00,100.01,0};
  datetime bar=0;
- double fast1=100.2,fast2=99.8,slow1=100,slow2=100,trend=99,close=101,rsi=60,atr=0.2;
+ double fast1=100.2,fast2=99.8,slow1=100,slow2=100,trend=99,close=101,close2=101,rsi=60,atr=0.2;
  double point=.01,ticksize=.01,minlot=.01,maxlot=100,limit=100,step=.01,contract=100,margin=10;
  int stop=0,freeze=0,digits=2,mode=SYMBOL_TRADE_MODE_FULL,orders=7,bars=300;
  bool buffer=true,profitOk=true,marginOk=true,fillOk=true;
@@ -138,7 +138,7 @@ inline long SymbolInfoInteger(const string& symbol,int k){
  case SYMBOL_ORDER_MODE:return s.orders;default:return 0;}
 }
 inline datetime iTime(const string& s,int,int shift){return shift==0?mock.symbols.at(s).bar:0;}
-inline double iClose(const string& s,int,int shift){return shift==1?mock.symbols.at(s).close:0;}
+inline double iClose(const string& s,int,int shift){return shift==1?mock.symbols.at(s).close:(shift==2?mock.symbols.at(s).close2:0);}
 inline int Bars(const string& s,int){return mock.symbols.at(s).bars;}
 inline int OrdersTotal(){return mock.pending;}
 inline int PositionsTotal(){return int(mock.positions.size());}
