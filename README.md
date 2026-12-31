@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.7 / eğitim amaçlı prototip.** v0.6 kripto araştırmasına ek olarak dört seans piyasasında 38.745 H1 mum, 8 aday ve iki maliyet senaryosu test edildi. Seçim şartlarını hiçbir aday geçmedi; EA kaynakları ve varsayılan giriş kilidi değişmedi. [v0.7 raporu](docs/RESEARCH_V07.md), [VPS demo planı](docs/VPS_RUNBOOK.md). Gerçek MetaEditor derlemesi v0.6’da 0 hata/0 uyarı ile kanıtlandı. Native tester ve Pine doğrulaması ayrı kabul kapılarıdır.
+> **Sürüm: 0.7 / eğitim amaçlı prototip.** v0.6 kripto araştırmasına ek olarak dört seans piyasasında 38.745 H1 mum, 8 aday ve iki maliyet senaryosu test edildi. Seçim şartlarını hiçbir aday geçmedi; EA kaynakları ve varsayılan giriş kilidi değişmedi. [v0.7 raporu](docs/RESEARCH_V07.md), [VPS demo planı](docs/VPS_RUNBOOK.md). v0.7 [gerçek MetaEditor derlemesi](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866) 0 hata/0 uyarı ile başarılı. Aynı koşuda native Strategy Tester geçerli rapor oluşturmadı; Pine Editor oturum gerektiriyor. [Taşınabilir CI](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810886) başarılı.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 

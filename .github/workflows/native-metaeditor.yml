@@ -1,6 +1,11 @@
 name: Native MetaEditor compile (experimental)
 on:
   workflow_dispatch:
+    inputs:
+      run_tester:
+        description: "Attempt real-tick tester without broker credentials (may fail; not compile failure)"
+        type: boolean
+        default: false
   push:
     branches: [research-v06, research-v07]
 permissions:
@@ -70,12 +75,35 @@ jobs:
             native-compile-output/RiskTrend.ex5
           if-no-files-found: ignore
 
+      - name: Validate native PowerShell tooling and read-only health monitor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path,[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors -join "; ") }
+          }
+          # This runner is disposable, no account or user terminal. Stop only our installation.
+          Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
+          # In an isolated CI runner with MT5 stopped, monitor must return code 2 (not healthy).
+          $health = Join-Path $env:RUNNER_TEMP "risktrend-health.json"
+          $proc = Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @(
+            "-NoProfile","-File","`"$PWD/tools/monitor_mt5.ps1`"",
+            "-Terminal","`"$env:MT5_TERMINAL`"","-DataDirectory","`"$(Split-Path $env:MT5_TERMINAL)`"",
+            "-OutputPath","`"$health`"") -Wait -PassThru
+          $status = Get-Content $health -Raw | ConvertFrom-Json
+          if ($proc.ExitCode -ne 2 -or $status.status -ne "terminal_not_running" -or $status.verified_ea_operation -ne $false) {
+            throw "Health monitor did not fail closed in the stopped-terminal smoke test."
+          }
+          Write-Output "PASS: monitor reported stopped terminal without modifying the installation."
       - name: Attempt native Strategy Tester (real tick mode, no account credentials)
-        if: github.ref == 'refs/heads/research-v07'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_tester
         shell: pwsh
         run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5
       - name: Retain tester attempt status (never upload account journals)
-        if: always() && github.ref == 'refs/heads/research-v07'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_tester
         uses: actions/upload-artifact@v4
         with:
           name: strategy-tester-attempt
