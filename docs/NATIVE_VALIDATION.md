@@ -1,6 +1,6 @@
 # Native doğrulama — MetaEditor, Strategy Tester, TradingView
 
-Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamalarının kontrol listesidir. **Taşınabilir test başarısı gerçek MT5 veya Pine derleme başarısı anlamına gelmez.** 31 Aralık 2026'da çalışma alanı Linux, Wine ve MetaEditor kurulu değil. TradingView Supercharts oturumunda Pine Editor erişilebilir değildi; giriş gerekmektedir. Pine kaynak kodu için gerçek derleme sonucu alınmadı.
+Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamalarının kontrol listesidir. **Taşınabilir test başarısı gerçek MT5 veya Pine derleme başarısı anlamına gelmez.** 31 Aralık 2026'da çalışma alanı Linux, Wine ve MetaEditor kurulu değil. TradingView Supercharts oturumunda Pine Editor erişilebilir değildi; giriş gerekmektedir. Pine kaynak kodu için gerçek derleme sonucu alınmadı. **Windows CI üzerinde gerçek MetaEditor derlemesi ise başarıyla tamamlandı (0 hata / 0 uyarı).**
 
 ## A. Windows MetaEditor
 
@@ -39,4 +39,4 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 
 - [İlk deneme](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015160834): imzalı yükleyici çalıştı; standart `Include/Trade/Trade.mqh` oluşmadı, derleme adımı çalışmadı. Başarılı derleme değildir.
 - [İkinci deneme](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015413733): standart kütüphane hazır, MetaEditor 0 hata / 4 uyarıyla EX5 üretti; sıfır uyarı kapısı geçilmedi.
-- Uyarılar düzeltildi: derleyici metadata sürümü `1.060` (proje v0.6), saf risk fonksiyonundaki gölgeleyen iki yerel parametre adı, açık sıfır başlatılmış mum penceresi. Hesaplama ve risk ayarları değişmedi. Yeni derleme sonucunu Actions'ta doğrulayın.
+- Uyarılar düzeltildi: derleyici metadata sürümü `1.060` (proje v0.6), saf risk fonksiyonundaki gölgeleyen iki yerel parametre adı, açık sıfır başlatılmış mum penceresi. Hesaplama ve risk ayarları değişmedi. [Son doğrulama](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015733492): 0 hata, 0 uyarı, 1749 ms. [EX5 + log artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015733492/artifacts/18350183214). Derlenen kaynak commit'i `67e133388ee50c30605555e2841d9dd3a6ad8963`; sonraki değişiklik yalnız belgelerdir.
