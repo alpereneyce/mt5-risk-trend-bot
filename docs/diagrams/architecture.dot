@@ -5,7 +5,7 @@ digraph G {
  phone [label="TELEFON\nMT5 mobil: takip\nUzak masaüstü: kurulum ve kontrol", fillcolor="#233650", color="#60A5FA"];
  vps [label="WINDOWS VPS\nMT5 masaüstü + RiskTrend EA\nTelefon kapalıyken de çalışabilir", fillcolor="#173B40", color="#2DD4BF"];
  feed [label="Demo aracı kurum\nFiyat, hesap, sembol özellikleri"];
- scan [label="Sinyal motoru\nEMA 20 / 50 / 200 + RSI + ATR"];
+ scan [label="Sinyal motoru\nH4 / D1 SMA + fiyat yapısı\nRSI + ATR (eski EMA seçeneği)"];
  risk [label="Risk motoru\nLot, spread, marjin, günlük ve toplam risk",fillcolor="#392C4A",color="#C084FC"];
  order [label="Demo emir yönetimi\nSL / TP + trailing stop",fillcolor="#18392E",color="#34D399"];
  monitor [label="Grafik üstü izleme\nDurum, kilit ve işlem günlükleri"];

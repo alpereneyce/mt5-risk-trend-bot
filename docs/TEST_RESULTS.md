@@ -1,4 +1,4 @@
-# RiskTrend v0.3 — Yerel test raporu
+# RiskTrend v0.4 — Yerel test raporu
 
 **Durum:** 31 Aralık 2026, kaynak kod ve taşınabilir testler başarılı.
 MetaEditor ve gerçek MT5 Strategy Tester bu Linux ortamında mevcut değildir; MT5 derlemesi, gerçek tick geçmişi, demo broker bağlantısı, kâr/zarar oranları henüz doğrulanmamıştır.
@@ -16,12 +16,13 @@ Gerekli araçlar: C++17 derleyicisi, Python 3 ve Bash. Testler ağ bağlantısı
 | Grup | Başarılı |
 |---|---:|
 | Aynı MQL5 risk matematiği fonksiyonlarında assertion | 2.040 |
-| Yapısal kaynak kontrolü | 22 |
-| Sentetik ana EA senaryosu | 52 |
-| Senaryolardaki assertion | 210 |
+| Aynı MQL5 teknik analiz fonksiyonlarında assertion | 36 |
+| Yapısal kaynak kontrolü | 29 |
+| Sentetik ana EA senaryosu | 67 |
+| Senaryolardaki assertion | 267 |
 | Başarısız son kontrol | 0 |
 
-52 senaryo, 210 assertion'ın gruplarıdır; 52'yi ayrıca toplama. Yapısal kontrol ve C++ uyarlaması MT5 derleyicisi yerine geçmez.
+67 senaryo, 267 assertion'ın gruplarıdır; 67'yi ayrıca toplama. Yapısal kontrol ve C++ uyarlaması MT5 derleyicisi yerine geçmez.
 
 ### Sentetik senaryolar
 
@@ -34,6 +35,13 @@ Gerekli araçlar: C++17 derleyicisi, Python 3 ve Bash. Testler ağ bağlantısı
 | Emir/pozisyon | Bekleyen emir, yabancı pozisyon, çoklu sembol ve yinelenen sembol, azami pozisyon, açık ret, doğrulanmayan işlem, timeout, PLACED |
 | Kalıcı durum | Günlük kilit ve yeniden başlatma, zirve kilidi, eksik durum, tek instance, durum yazma hatası |
 | Koruma | Long trailing, short trailing, korumasız pozisyonun çıkış denemesi |
+
+## V0.4 teknik motor
+
+- 36 saf teknik analiz assertion'ı: iki onaylı pivot, fiyat kapanışı, geri testin tazeliği, trend çizgisi, ikili dip/tepe, çanak-kulp yaklaşımı, RSI uyumsuzluğu, bağlı sinyallerin tek aileye sayılması, geçersiz ayar/veri.
+- 15 yeni sentetik EA senaryosu: gerçek giriş yolunda teknik alış ve satış tetikleyicileri, yapısal stop ve risk, D1 veto/eksik/gelecek veri, eksik pivot, büyük stop, haftalık RSI, referans, geçersiz referans, monitor, eksik mum, geçersiz zaman dilimi, skor ve spread.
+- Eski 52 senaryo yeniden geçti. Demo kilidi, emir yazma öncesi kalıcı kilit, risk limitleri ve park edilmiş eski EMA modu korundu.
+- Ayrı [geçmiş OHLC deneyi](MARKET_REPLAY.md) (ETH H4, BTC H1), gerçek MT5 broker backtesti değildir.
 
 ## V0.3 parametre ve sinyal güncellemesi
 

@@ -1,0 +1,17 @@
+digraph G {
+ graph [bgcolor="#101827",pad=".30",rankdir=TB,nodesep=".2",ranksep=".32",fontname="DejaVu Sans",labelloc=t,fontcolor="#f1f5f9",fontsize=21,label="RiskTrend 0.4 | Teknik karar motoru"];
+ node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=12,color="#334155",fontcolor="#f1f5f9",fillcolor="#1e293b",margin=".16,.12"];
+ edge [fontname="DejaVu Sans",fontsize=10,color="#64748b",fontcolor="#cbd5e1",arrowsize=.7];
+ a[label="H4 kapalı mumlar + D1 SMA 50/200"];
+ b[label="Günlük trend yönü\nAlış / satış / nötr",fillcolor="#233650",color="#60a5fa"];
+ ma[label="SMA 50/200\nKesişim veya geri test"];
+ price[label="Pivot / trend çizgisi\nKırılım veya geri test"];
+ pattern[label="İkili formasyon\nÇanak-kulp (isteğe bağlı)"];
+ filters[label="Taze tetikleyici + RSI aralığı\nİsteğe bağlı RSI uyumsuzluğu\nReferans / haftalık RSI filtresi",fillcolor="#173b40",color="#2dd4bf"];
+ risk[label="Pivot arkası stop + ATR sınırı\nLot / spread / marjin / hesap kilitleri",fillcolor="#392c4a",color="#c084fc"];
+ order[label="Yalnızca demo/tester\nSL + TP + trailing",fillcolor="#18392e",color="#34d399"];
+ wait[label="EMİR YOK\nSonraki mumu bekle",fillcolor="#462934",color="#fb7185"];
+ a->b; b->ma; b->price; b->pattern; {rank=same;ma;price;pattern}
+ ma->filters;price->filters;pattern->filters;b->wait[label="Nötr / veri eksik"];
+ filters->risk[label="Uygun"];filters->wait[label="Teyit yok"];risk->order[label="Uygun"];risk->wait[label="Risk engeli"];
+}

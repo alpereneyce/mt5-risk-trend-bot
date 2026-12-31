@@ -17,7 +17,12 @@ void reset(bool preserveTerminal=false){
  markets.clear();trade=CTrade{};
  tester=ownsLock=ready=fatal=false;login=0;server=prefix=lockName="";
  dayId=dailyLocked=0;dayStart=peak=0;peakLocked=false;entryLocked=false;guard="Initializing";lastTrade="None";
- InpSymbols="";InpTF=PERIOD_H1;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpEntryMode=RT_ENTRY_BOTH;InpRSIBuyMin=52;InpRSIBuyMax=70;InpRSISellMin=30;InpRSISellMax=48;InpAllowLong=true;InpAllowShort=true;
+ InpSymbols="";InpTF=PERIOD_H1;InpStrategy=RT_STRATEGY_EMA;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpEntryMode=RT_ENTRY_BOTH;InpRSIBuyMin=52;InpRSIBuyMax=70;InpRSISellMin=30;InpRSISellMax=48;InpAllowLong=true;InpAllowShort=true;
+ InpContextTF=PERIOD_D1;InpTechFastMA=50;InpTechSlowMA=200;InpLookback=80;InpPivotWing=2;
+ InpLevelToleranceATR=.25;InpPatternDepthATR=1;InpGoldenCross=true;InpMAPullback=true;InpLevelBreakRetest=true;
+ InpTrendlineBreak=true;InpDoublePattern=true;InpCupHandle=false;InpRSIDivergence=true;InpRequireDivergence=false;
+ InpMinRSIDifference=3;InpDivergenceMaxAge=16;InpMinConfirmations=1;InpUseWeeklyRSI=false;InpWeeklyBuyFloor=37;
+ InpWeeklySellCeiling=63;InpReferenceSymbol="";InpStructureStop=true;InpStructureBufferATR=.25;InpMaximumStopATR=4;
  InpEnableEntries=true;InpRiskPct=.5;InpPortfolioPct=1.5;InpDailyLossPct=2;InpDrawdownPct=8;
  InpMaxPositions=2;InpMaxLot=1;InpMaxFreeMarginPct=20;InpCostBufferPct=10;InpStopATR=2;InpRewardRisk=2;InpMaxSpreadATR=.15;
  InpDeviationPoints=10;InpMaxTickAgeSec=120;InpMaxSignalDelaySec=300;InpTrailing=true;InpTrailStartATR=1.5;InpTrailATR=2;InpMagic=26012001;
@@ -161,6 +166,65 @@ void unprotected(){
  OnTimer();check(fatal&&mock.closes==1&&mock.positions.empty(),"unprotected safety exit failed");
  newbar();OnTimer();check(mock.entries==1,"entered after fatal fault");
 }
+void techFixture(){
+ reset();InpStrategy=RT_STRATEGY_TECHNICAL;InpTF=PERIOD_H4;
+ A().candles.assign(80,{100.25,99.85,100.10,60});
+ A().candles[4].low=99.65;
+}
+void techBuy(){
+ techFixture();start();newbar(14400);OnTimer();
+ check(mock.entries==1&&mock.positions.size()==1,"technical golden cross entry");
+ auto p=mock.positions[0];
+ check(p.sl<=99.60+1e-8&&p.sl<p.entry&&p.tp>p.entry,"structural SL");
+ double estimate=0;OrderCalcProfit(ORDER_TYPE_BUY,p.symbol,p.volume,p.entry+InpDeviationPoints*A().point,p.sl,estimate);
+ check(-estimate*1.1<=5.000001,"technical trade bypassed risk");
+ OnTimer();check(mock.entries==1,"technical repeated order");
+}
+void techSell(){
+ techFixture();
+ for(auto &b:A().candles){double h=b.high;b.high=200-b.low;b.low=200-h;b.close=200-b.close;b.rsi=100-b.rsi;}
+ A().techFast1=99.9;A().techFast2=100.2;A().techSlow1=100.1;A().techSlow2=100.1;
+ A().contextFast=99.5;A().contextSlow=100.2;A().contextClose=99;
+ start();newbar(14400);OnTimer();
+ check(mock.entries==1&&mock.positions.size()==1,"technical death cross entry");
+ auto p=mock.positions[0];check(p.type==POSITION_TYPE_SELL&&p.sl>=100.4-1e-8&&p.tp<p.entry,"short structural protection");
+ double estimate=0;OrderCalcProfit(ORDER_TYPE_SELL,p.symbol,p.volume,p.entry-InpDeviationPoints*A().point,p.sl,estimate);
+ check(-estimate*1.1<=5.000001,"technical short bypassed risk");
+}
+void techContextVeto(){
+ techFixture();A().contextFast=99;A().contextSlow=100;A().contextClose=98;
+ start();newbar(14400);OnTimer();check(mock.entries==0&&markets[0].status.find("No technical entry")==0,"opposite context allowed");
+}
+void techContextWait(){
+ techFixture();A().contextReady=false;start();newbar(14400);expectNoEntry("Technical data not ready");
+ A().contextReady=true;OnTimer();check(mock.entries==1,"context retry failed");
+}
+void techContextFuture(){
+ techFixture();start();newbar(14400);A().contextOverride=mock.time+3600;expectNoEntry("Technical data not ready");
+}
+void techNoStructure(){
+ techFixture();A().candles[4].low=99.85;
+ start();newbar(14400);expectNoEntry("No valid structure stop");
+}
+void techStopCap(){
+ techFixture();A().candles[4].low=98;start();newbar(14400);expectNoEntry("Stop distance above ATR cap");
+}
+void techWeeklyVeto(){
+ techFixture();InpUseWeeklyRSI=true;A().weeklyRSI=35;start();newbar(14400);expectNoEntry("Weekly RSI veto");
+}
+void techReferenceVeto(){
+ techFixture();InpReferenceSymbol="SYN_B";auto& b=mock.symbols["SYN_B"];b.contextFast=99;b.contextSlow=100;b.contextClose=98;
+ start();newbar(14400);expectNoEntry("Reference trend veto");
+}
+void techReferenceUnavailable(){techFixture();InpReferenceSymbol="INVALID";check(OnInit()==INIT_FAILED,"bad reference accepted");}
+void techMonitor(){techFixture();InpEnableEntries=false;start();newbar(14400);expectNoEntry("Signal; guard blocked");}
+void techMissingCandle(){techFixture();A().candles[40].low=0;start();newbar(14400);expectNoEntry("Technical candles not ready");
+ A().candles[40].low=99.85;OnTimer();check(mock.entries==1,"missing history not retried");}
+void techInvalid(){techFixture();InpContextTF=PERIOD_H4;check(OnInit()==INIT_PARAMETERS_INCORRECT,"equal timeframes accepted");}
+void techConfluenceVeto(){
+ techFixture();InpMinConfirmations=2;start();newbar(14400);OnTimer();check(mock.entries==0,"single trigger met confluence 2");
+}
+void techSpread(){techFixture();start();newbar(14400);A().tick.ask=100.1;expectNoEntry("High spread");}
 int main(){
  scenario("real account refusal",realAccount);scenario("contest account refusal",contestAccount);scenario("tester allowed",testerMode);
  scenario("monitor-only default",monitor);scenario("trading permission disabled",permissions);scenario("changed account",changedAccount);
@@ -177,5 +241,12 @@ int main(){
  scenario("persistent peak lock",lockPeak);scenario("partial persisted state",partialState);scenario("single instance protection",singleton);
  scenario("persistent write error",stateWriteFailure);scenario("long trailing monotonicity",trailing);scenario("short trailing monotonicity",trailingShort);
  scenario("unprotected position emergency exit",unprotected);
+ scenario("technical golden cross and structural risk",techBuy);scenario("technical death cross and structural risk",techSell);scenario("technical higher-timeframe veto",techContextVeto);
+ scenario("technical context unavailable retry",techContextWait);scenario("technical future context refused",techContextFuture);
+ scenario("technical missing anchor",techNoStructure);scenario("technical excessive structural stop",techStopCap);
+ scenario("weekly RSI veto",techWeeklyVeto);scenario("cross-market reference veto",techReferenceVeto);
+ scenario("invalid reference rejected",techReferenceUnavailable);scenario("technical monitor",techMonitor);
+ scenario("technical history retry",techMissingCandle);scenario("technical invalid timeframe",techInvalid);
+ scenario("technical confluence veto",techConfluenceVeto);scenario("technical spread guard",techSpread);
  release();std::cout<<"PASS: "<<cases<<" synthetic EA scenarios, "<<asserts<<" assertions. Not a real MT5 run.\n";
 }

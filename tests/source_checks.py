@@ -5,6 +5,13 @@ import re
 root = Path(__file__).resolve().parents[1]
 source = (root / "MQL5/Experts/RiskTrend/RiskTrend.mq5").read_text()
 checks = {
+    "technical default": r"InpStrategy\s*=\s*RT_STRATEGY_TECHNICAL",
+    "higher timeframe filter": r"PeriodSeconds\(InpContextTF\)>PeriodSeconds\(InpTF\)",
+    "closed technical candle": r"int shift=k\+1",
+    "context timestamp guard": r"contextBar>entryBar",
+    "structure stop still sized": r"rawStop=buy\?RTMin\(rawStop,structuralStop\).*?OrderCalcProfit",
+    "technical uses entry guard": r"ScanTechnical.*?if\(!allow\).*?Enter\(i,signal,atr,stop\)",
+    "daily SMA context": r"iMA\(s,InpContextTF,InpTechFastMA,0,MODE_SMA,PRICE_CLOSE\)",
     "default entries disabled": r"InpEnableEntries\s*=\s*false",
     "demo account guard": r"ACCOUNT_TRADE_MODE\)\s*==\s*ACCOUNT_TRADE_MODE_DEMO",
     "real-account initialization refusal": r"if\(!DemoAllowed\(\)\).*?return INIT_FAILED",

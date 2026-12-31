@@ -1,4 +1,4 @@
-# RiskTrend 0.3 — Demo kabul testi
+# RiskTrend 0.4 — Demo kabul testi
 
 Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya gerçek para ile test yapılmaz. Aşağıdaki MT5 maddeleri bu sürümde henüz yürütülmemiştir.
 
@@ -24,9 +24,14 @@ Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya g
 | Spread / ATR sınırı aşıldı | Emir yok, "High spread" |
 | Sembolün kotasyonu eski | Emir yok |
 | Geçersiz RSI sınırları / iki yön de kapalı | Başlatma reddedilir |
-| Sadece crossover modu | Mevcut trendde yalnızca fiyat geri çekilmesi sinyal üretmez |
-| Sadece pullback modu | Yeni hızlı/yavaş EMA kesişimi tek başına sinyal üretmez |
-| Kombine mod | İki uygun tetikleyiciden biri; aynı mumda ikinci emir yok |
+| Eski EMA: sadece crossover modu | Mevcut trendde yalnızca fiyat geri çekilmesi sinyal üretmez |
+| Eski EMA: sadece pullback modu | Yeni hızlı/yavaş EMA kesişimi tek başına sinyal üretmez |
+| Eski EMA: kombine mod | İki uygun tetikleyiciden biri; aynı mumda ikinci emir yok |
+| Teknik H4/D1 trend yönü uyuşmuyor | Yeni emir yok |
+| Gelecek zamanlı veya bayat üst zaman dilimi | Veri engeli |
+| Teknik pivot yok veya stop 4 ATR üstünde | Yeni emir yok |
+| Referans sembol ve haftalık RSI filtreleri ters | Yeni emir yok |
+| Teknik skor 2, tek bağımsız aile sinyali | Yeni emir yok |
 | Önceki kapanış veya uzun dönem verisi eksik | Emir yok; veri hazır olduğunda (gecikme sınırı içinde) yeniden deneme |
 | Günlük eşik aşıldı | DAILY LOCK; ertesi broker gününde yeniden değerlendirme |
 | Zirve eşik aşıldı | PEAK LOCK; sonraki broker gününde de devam |
@@ -42,12 +47,12 @@ Kilitlerin testi için ayrı demo veya Strategy Tester senaryosu kullan; bu test
 ## 3. İlk backtest
 
 1. Ctrl+R → Expert: RiskTrend.
-2. Sembol: broker'ın uygun bir demo sembolü. InpSymbols boş; H1; InpEnableEntries true.
-3. Yeterli geçmişi kapsayan tarih aralığı seç; başlangıçta en az 203 H1 mumluk ısınma payı ve mümkün olan gerçek tick verisi.
+2. Sembol: broker'ın uygun bir demo sembolü. InpSymbols boş; H4; D1 üst zaman dilimi; InpEnableEntries true (sadece tester).
+3. Yeterli geçmişi kapsayan tarih aralığı seç; başlangıçta en az 203 H4 ve 202 D1 kapalı mumluk ısınma payı ve mümkün olan gerçek tick verisi.
 4. Model: **Every tick based on real ticks** (varsa). Görsel modda pozisyonların SL/TP ve trailing değişikliklerini kontrol et.
 5. History/equity ve Journal'ı incele; neden emir açılmadığını panelden kontrol et.
 6. Farklı piyasa/kontrat özellikleri olan sembollerde tek tek tekrarla.
-7. Üç giriş modunu aynı başlangıç sermayesi, risk ayarları, sembol ve maliyetlerle karşılaştır; ardından seçilen parametreleri optimizasyonda kullanılmamış ayrı bir zaman aralığında doğrula; daha sonra doğru broker sembollerini CSV ile çoklu test et. Tester ana sembolünün tick'lerinin diğer sembolleri ne sıklıkla tarattığını kontrol et.
+7. Teknik ve eski EMA stratejisini, teknik puan 1/2 ve çanak-kulp açık/kapalı seçeneklerini aynı zaman dilimi ve başlangıç sermayesi, risk ayarları, sembol ve maliyetlerle karşılaştır; ardından seçilen parametreleri optimizasyonda kullanılmamış ayrı bir zaman aralığında doğrula; daha sonra doğru broker sembollerini CSV ile çoklu test et. Tester ana sembolünün tick'lerinin diğer sembolleri ne sıklıkla tarattığını kontrol et.
 
 ## 4. Sonuç kaydı
 

@@ -17,7 +17,7 @@ using uint = unsigned int;
 using ulong = unsigned long;
 using ENUM_TIMEFRAMES = int;
 using ENUM_ORDER_TYPE = int;
-constexpr int PERIOD_H1=60, INVALID_HANDLE=-1, MODE_EMA=1, PRICE_CLOSE=1;
+constexpr int PERIOD_H1=60, PERIOD_H4=240, PERIOD_D1=1440, PERIOD_W1=10080, INVALID_HANDLE=-1, MODE_SMA=0, MODE_EMA=1, PRICE_CLOSE=1;
 constexpr int INIT_SUCCEEDED=0, INIT_FAILED=1, INIT_PARAMETERS_INCORRECT=2;
 constexpr double EMPTY_VALUE=std::numeric_limits<double>::max();
 enum {MQL_TESTER,MQL_TRADE_ALLOWED,MQL_VISUAL_MODE,ACCOUNT_TRADE_MODE,ACCOUNT_LOGIN,
@@ -36,16 +36,21 @@ constexpr uint TRADE_RETCODE_DONE=10009,TRADE_RETCODE_DONE_PARTIAL=10010,
  TRADE_RETCODE_TIMEOUT=10012,TRADE_RETCODE_CONNECTION=10031,TRADE_RETCODE_ERROR=10011;
 struct MqlDateTime { int year,mon,day; };
 struct MqlTick { double bid=0,ask=0; datetime time=0; };
+struct MockBar { double high,low,close,rsi; };
 struct MockSymbol {
  MqlTick tick{100.00,100.01,0};
  datetime bar=0;
  double fast1=100.2,fast2=99.8,slow1=100,slow2=100,trend=99,close=101,close2=101,rsi=60,atr=0.2;
+ double techFast1=100.1,techFast2=99.8,techSlow1=99.9,techSlow2=99.9;
+ double contextFast=100.5,contextSlow=99.8,contextClose=101,weeklyRSI=50;
+ datetime contextOverride=0; bool contextReady=true;
+ std::vector<MockBar> candles;
  double point=.01,ticksize=.01,minlot=.01,maxlot=100,limit=100,step=.01,contract=100,margin=10;
  int stop=0,freeze=0,digits=2,mode=SYMBOL_TRADE_MODE_FULL,orders=7,bars=300;
  bool buffer=true,profitOk=true,marginOk=true,fillOk=true;
 };
 struct MockPosition { ulong ticket,magic; string symbol; int type; double volume,entry,sl,tp; };
-struct MockHandle { string symbol; int kind,period; };
+struct MockHandle { string symbol; int kind,period,tf,method; };
 struct MockState {
  bool isTester=false,tradeAllowed=true,accountAllowed=true,expertAllowed=true,connected=true,terminalAllowed=true,timerOk=true,globalsWritable=true;
  int accountMode=ACCOUNT_TRADE_MODE_DEMO,pending=0,entries=0,modifies=0,closes=0;
@@ -107,15 +112,25 @@ inline int PeriodSeconds(int tf){return tf*60;}
 template<class T> int ArraySize(const std::vector<T>& v){return int(v.size());}
 template<class T> int ArrayResize(std::vector<T>& v,int n){v.resize(n);return n;}
 inline bool SymbolSelect(const string& s,bool){return mock.symbols.count(s)>0;}
-inline int Handle(const string& s,int kind,int period){mock.handles.push_back({s,kind,period});return int(mock.handles.size())-1;}
-inline int iMA(const string& s,int,int period,int,int,int){return Handle(s,0,period);}
-inline int iRSI(const string& s,int,int period,int){return Handle(s,1,period);}
-inline int iATR(const string& s,int,int period){return Handle(s,2,period);}
+inline int Handle(const string& s,int kind,int period,int tf,int method=0){mock.handles.push_back({s,kind,period,tf,method});return int(mock.handles.size())-1;}
+inline int iMA(const string& s,int tf,int period,int,int method,int){return Handle(s,0,period,tf,method);}
+inline int iRSI(const string& s,int tf,int period,int){return Handle(s,1,period,tf);}
+inline int iATR(const string& s,int tf,int period){return Handle(s,2,period,tf);}
 inline int BarsCalculated(int h){return mock.symbols.at(mock.handles.at(h).symbol).buffer?300:0;}
 inline int CopyBuffer(int h,int,int shift,int count,double* out){
- if(count!=1||shift<1||shift>2)return 0;
+ if(count!=1||shift<1)return 0;
  auto a=mock.handles.at(h);auto& s=mock.symbols.at(a.symbol);if(!s.buffer)return 0;
- if(a.kind==1)*out=s.rsi;else if(a.kind==2)*out=s.atr;
+ if(a.kind==1) {
+  if(a.tf==PERIOD_W1)*out=s.weeklyRSI;
+  else if(!s.candles.empty()&&shift<=int(s.candles.size()))*out=s.candles.at(shift-1).rsi;
+  else if(shift<=2)*out=s.rsi;else return 0;
+ } else if(a.kind==2)*out=s.atr;
+ else if(a.method==MODE_SMA){
+  if(a.tf==PERIOD_D1){if(!s.contextReady)return 0;*out=a.period==50?s.contextFast:s.contextSlow;}
+  else if(shift>2)return 0;
+  else *out=a.period==50?(shift==1?s.techFast1:s.techFast2):(shift==1?s.techSlow1:s.techSlow2);
+ }
+ else if(shift>2)return 0;
  else if(a.period==20)*out=shift==1?s.fast1:s.fast2;
  else if(a.period==50)*out=shift==1?s.slow1:s.slow2;
  else *out=s.trend;
@@ -137,8 +152,19 @@ inline long SymbolInfoInteger(const string& symbol,int k){
  case SYMBOL_TRADE_FREEZE_LEVEL:return s.freeze;case SYMBOL_TRADE_MODE:return s.mode;
  case SYMBOL_ORDER_MODE:return s.orders;default:return 0;}
 }
-inline datetime iTime(const string& s,int,int shift){return shift==0?mock.symbols.at(s).bar:0;}
-inline double iClose(const string& s,int,int shift){return shift==1?mock.symbols.at(s).close:(shift==2?mock.symbols.at(s).close2:0);}
+inline datetime iTime(const string& s,int tf,int shift){
+ auto& v=mock.symbols.at(s);if(shift!=0)return 0;
+ if(tf==PERIOD_D1||tf==PERIOD_W1)return v.contextOverride?v.contextOverride:v.bar/(tf*60)*(tf*60);
+ return v.bar;
+}
+inline double iClose(const string& s,int tf,int shift){
+ auto& v=mock.symbols.at(s);
+ if(tf==PERIOD_D1&&shift==1)return v.contextClose;
+ if(shift>=1&&shift<=int(v.candles.size()))return v.candles.at(shift-1).close;
+ return shift==1?v.close:(shift==2?v.close2:0);
+}
+inline double iHigh(const string& s,int,int shift){auto& v=mock.symbols.at(s);return shift>=1&&shift<=int(v.candles.size())?v.candles.at(shift-1).high:0;}
+inline double iLow(const string& s,int,int shift){auto& v=mock.symbols.at(s);return shift>=1&&shift<=int(v.candles.size())?v.candles.at(shift-1).low:0;}
 inline int Bars(const string& s,int){return mock.symbols.at(s).bars;}
 inline int OrdersTotal(){return mock.pending;}
 inline int PositionsTotal(){return int(mock.positions.size());}
