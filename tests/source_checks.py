@@ -20,6 +20,10 @@ checks = {
     "server return code checked": r"trade\.ResultRetcode\(\)",
     "position ticket for modifications": r"trade\.PositionModify\(ticket,candidate,tp\)",
     "pending order guard": r"if\(OrdersTotal\(\)>0\)",
+    "durable write-ahead entry lock": r"SetEntryLock\(true\).*?trade\.Buy",
+    "entry lock persisted": r'SetState\("entrylock",locked\?1:0\)',
+    "post-fill risk validation": r"ProtectedPositionVisible\(s,budget\)",
+    "margin valid": r"!Good\(freeMargin\) \|\| freeMargin<=0",
 }
 for name, pattern in checks.items():
     assert re.search(pattern, source, re.DOTALL), name

@@ -1,5 +1,5 @@
-// RiskTrend v0.1 — DEMO + Strategy Tester only. Educational prototype.
-#property version "0.10"
+// RiskTrend v0.2 — DEMO + Strategy Tester only. Educational prototype.
+#property version "0.20"
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
@@ -52,7 +52,7 @@ long login=0;
 string server="", prefix="", lockName="";
 int dayId=0, dailyLocked=0;
 double dayStart=0, peak=0;
-bool peakLocked=false;
+bool peakLocked=false, entryLocked=false;
 string guard="Initializing", lastTrade="None";
 
 bool DemoAllowed()
@@ -100,17 +100,18 @@ bool SetState(const string suffix,const double value)
 bool LoadState()
 {
    if(tester) return true;
-   string keys[5]={"day","start","peak","daylock","peaklock"};
+   string keys[6]={"day","start","peak","daylock","peaklock","entrylock"};
    int count=0;
-   for(int i=0;i<5;i++) if(GlobalVariableCheck(prefix+keys[i])) count++;
+   for(int i=0;i<6;i++) if(GlobalVariableCheck(prefix+keys[i])) count++;
    if(count==0) return true;
-   if(count!=5) { Print("Incomplete risk state; refusing entry."); return false; }
-   double values[5];
-   for(int i=0;i<5;i++)
+   if(count!=6) { Print("Incomplete risk state; refusing entry."); return false; }
+   double values[6];
+   for(int i=0;i<6;i++)
       if(!GlobalVariableGet(prefix+keys[i],values[i]) || !Good(values[i])) return false;
    dayId=(int)values[0]; dayStart=values[1]; peak=values[2];
-   dailyLocked=(int)values[3]; peakLocked=(values[4]!=0);
-   return dayId>0 && dayStart>0 && peak>0;
+   dailyLocked=(int)values[3]; peakLocked=(values[4]!=0); entryLocked=(values[5]!=0);
+   return dayId>0 && dayStart>0 && peak>0 && (dailyLocked==0 || dailyLocked==dayId) &&
+          (values[4]==0 || values[4]==1) && (values[5]==0 || values[5]==1);
 }
 bool DailyState(const double eq)
 {
@@ -119,9 +120,9 @@ bool DailyState(const double eq)
    bool changed=false;
    if(dayId==0)
    {
-      dayId=today; dayStart=eq; peak=eq; dailyLocked=0; peakLocked=false;
+      dayId=today; dayStart=eq; peak=eq; dailyLocked=0; peakLocked=false; entryLocked=false;
       if(!SetState("start",dayStart) || !SetState("peak",peak) ||
-         !SetState("daylock",0) || !SetState("peaklock",0) || !SetState("day",dayId)) return false;
+         !SetState("daylock",0) || !SetState("peaklock",0) || !SetState("entrylock",0) || !SetState("day",dayId)) return false;
       changed=true;
    }
    else if(today<dayId) return false; // server date regression: no new entries
@@ -309,11 +310,41 @@ bool SideAllowed(const string s,const bool buy)
        (buy && mode==SYMBOL_TRADE_MODE_LONGONLY) || (!buy && mode==SYMBOL_TRADE_MODE_SHORTONLY)) &&
        (orders & SYMBOL_ORDER_MARKET)!=0 && (orders & SYMBOL_ORDER_SL)!=0 && (orders & SYMBOL_ORDER_TP)!=0;
 }
+// Durable write-ahead latch: if the terminal disconnects or the broker
+// response is ambiguous, there is no blind repeat on another symbol or restart.
+bool SetEntryLock(const bool locked)
+{
+   if(!SetState("entrylock",locked?1:0)) { entryLocked=true; return false; }
+   entryLocked=locked;
+   if(!tester) GlobalVariablesFlush();
+   return true;
+}
+bool ProtectedPositionVisible(const string s,const double budget)
+{
+   for(int j=PositionsTotal()-1;j>=0;j--)
+   {
+      ulong ticket=PositionGetTicket(j);
+      if(ticket!=0 && PositionSelectByTicket(ticket) &&
+         PositionGetString(POSITION_SYMBOL)==s && (ulong)PositionGetInteger(POSITION_MAGIC)==InpMagic)
+      {
+         double sl=PositionGetDouble(POSITION_SL),tp=PositionGetDouble(POSITION_TP);
+         double volume=PositionGetDouble(POSITION_VOLUME),open=PositionGetDouble(POSITION_PRICE_OPEN);
+         bool buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;
+         double result=0;
+         if(!Good(sl) || !Good(tp) || !Good(volume) || !Good(open) ||
+            sl<=0 || tp<=0 || volume<=0 || open<=0 ||
+            (buy && (sl>=open || tp<=open)) || (!buy && (sl<=open || tp>=open))) return false;
+         return OrderCalcProfit(buy?ORDER_TYPE_BUY:ORDER_TYPE_SELL,s,volume,open,sl,result) &&
+                Good(result) && result<0 && -result*(1+InpCostBufferPct/100.0)<=budget+1e-8;
+      }
+   }
+   return false;
+}
 void Enter(const int i,const int signal,const double atr)
 {
    string s=markets[i].symbol;
    bool buy=signal>0;
-   if(!InpEnableEntries || !TradeAllowed() || fatal || !SameAccount()) { markets[i].status="Entries disabled"; return; }
+   if(!InpEnableEntries || !TradeAllowed() || fatal || entryLocked || !SameAccount()) { markets[i].status="Entries disabled"; return; }
    if(!DailyState(AccountInfoDouble(ACCOUNT_EQUITY)) || dailyLocked==dayId || peakLocked)
    { markets[i].status="Equity lock"; return; }
    if(!SideAllowed(s,buy)) { markets[i].status="Order mode blocked"; return; }
@@ -349,19 +380,38 @@ void Enter(const int i,const int signal,const double atr)
    double perLot=-estimate/minLot*(1+InpCostBufferPct/100.0);
    double volume=NormalizeDouble(RTVolumeFloor(budget/perLot,minLot,maxLot,step),8);
    if(volume<minLot) { markets[i].status="Min lot too risky"; return; }
-   double actual=0,margin=0;
-   if(!OrderCalcProfit(type,s,volume,worst,sl,actual) || !Good(actual) || actual>=0 ||
+   double actual=0,margin=0,freeMargin=AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+   if(!Good(freeMargin) || freeMargin<=0 ||
+      !OrderCalcProfit(type,s,volume,worst,sl,actual) || !Good(actual) || actual>=0 ||
       -actual*(1+InpCostBufferPct/100.0)>budget+1e-8 ||
       !OrderCalcMargin(type,s,volume,worst,margin) || !Good(margin) || margin<0 ||
-      margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*InpMaxFreeMarginPct/100.0)
+      margin>freeMargin*InpMaxFreeMarginPct/100.0)
    { markets[i].status="Risk/margin check failed"; return; }
-   // FOK/IOC market request, with broker-specific filling.
+   // Broker-specific filling mode; refuse to send if durable state is unavailable.
    if(!trade.SetTypeFillingBySymbol(s)) { markets[i].status="Unsupported fill mode"; return; }
-   if(!TradeAllowed()) return;
+   if(!TradeAllowed() || !SetEntryLock(true)) return;
+   if(!TradeAllowed()) { SetEntryLock(false); return; } // no request was sent
    bool ok=buy?trade.Buy(volume,s,entry,sl,tp,"RT DEMO"):
                trade.Sell(volume,s,entry,sl,tp,"RT DEMO");
    TradeLog(buy?"BUY":"SELL",s,ok);
-   markets[i].status=ok && Accepted()?"Request accepted; verify position":"Order refused";
+   uint result=trade.ResultRetcode();
+   if(ok && (result==TRADE_RETCODE_DONE || result==TRADE_RETCODE_DONE_PARTIAL) &&
+      ProtectedPositionVisible(s,budget))
+   {
+      markets[i].status=SetEntryLock(false)?"Position confirmed with SL/TP":"State fault";
+   }
+   else if(result==TRADE_RETCODE_REJECT)
+   {
+      markets[i].status=SetEntryLock(false)?"Order refused":"State fault";
+   }
+   else
+   {
+      // Includes timeout, connection failure, PLACED, and accepted-but-not-visible.
+      // Keep persistent lock; only a new, separate demo experiment should resume.
+      fatal=true;
+      markets[i].status="Unresolved request; entry lock";
+      Print("RiskTrend: unresolved trade response. Inspect demo History/Journal and do not retry.");
+   }
 }
 void ManagePositions()
 {
@@ -434,7 +484,7 @@ void Scan(const int i,const bool allow)
 void Panel(const double eq)
 {
    if(tester && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   string panel="RiskTrend 0.1 | DEMO ONLY\n"+
+   string panel="RiskTrend 0.2 | DEMO ONLY\n"+
      "Status: "+guard+" | Entries: "+(InpEnableEntries?"ON":"OFF")+"\n"+
      StringFormat("Equity %.2f | Day start %.2f | Peak %.2f\n",eq,dayStart,peak)+
      StringFormat("Daily DD %.2f%% / %.2f%% | Peak DD %.2f%% / %.2f%%\n",
@@ -451,6 +501,7 @@ void Cycle()
    bool stateOk=(tester || TerminalInfoInteger(TERMINAL_CONNECTED)) && DailyState(equity);
    ManagePositions();
    if(fatal || !stateOk) guard="FAULT / STATE UNAVAILABLE";
+   else if(entryLocked) guard="ENTRY LOCK";
    else if(peakLocked) guard="PEAK LOCK";
    else if(dailyLocked==dayId) guard="DAILY LOCK";
    else if(!InpEnableEntries) guard="MONITOR ONLY";
@@ -458,6 +509,8 @@ void Cycle()
    else guard="SCAN";
    bool allow=guard=="SCAN";
    for(int i=0;i<ArraySize(markets);i++) Scan(i,allow);
+   if(entryLocked) guard="ENTRY LOCK";
+   else if(fatal) guard="FAULT / STATE UNAVAILABLE";
    Panel(equity);
 }
 void OnTimer() { if(!tester) Cycle(); }

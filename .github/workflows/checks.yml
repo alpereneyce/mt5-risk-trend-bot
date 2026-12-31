@@ -1,4 +1,4 @@
-name: Portable risk math checks
+name: Portable risk math and synthetic EA checks
 on:
   push:
   pull_request:
@@ -9,5 +9,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test shared risk functions and structural safeguards
+      - name: Test shared risk functions, structural safeguards and synthetic scenarios
         run: bash tests/run.sh

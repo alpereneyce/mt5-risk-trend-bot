@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.1 / eğitim amaçlı prototip.** Taşınabilir matematik testleri geçti; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
+> **Sürüm: 0.2 / eğitim amaçlı prototip.** Taşınabilir matematik ve sentetik EA senaryo testleri geçti; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -33,7 +33,8 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 | Günlük ve zirve kaybı | Hesap özkaynağı üzerinden yeni emir kilidi; demo terminal değişkenlerinde saklanır |
 | İzleme | Grafik üstünde sembol durumları, limitler ve son emir yanıtı; Experts/Journal günlükleri |
 | Güvenlik | Gerçek hesap kilidi, izleme modu, terminal başına hesapta tek bot örneği |
-| Doğrulama | Aynı risk fonksiyonlarını kullanan C++ testleri, yapısal kontrol ve GitHub Actions tanımı |
+| Belirsiz emir kilidi | Emirden önce kalıcı kilit, yalnızca korumalı pozisyon ve risk doğrulaması veya açık ret sonrası serbest bırakılır |
+| Doğrulama | Ortak C++ risk testleri, sentetik MT5 senaryoları, yapısal kontrol ve GitHub Actions tanımı |
 
 Sembolleri aracı kurumunun MT5 Market Watch / Piyasa İzleme ekranındaki **tam adlarıyla** gir. BTCUSD, XAUUSD, EURUSD gibi isimler örnektir; son ek ve kontrat özellikleri aracı kuruma göre değişebilir. Kod herhangi bir piyasayı veya 7/24 işlem olanağını garanti etmez.
 
@@ -62,6 +63,8 @@ ATR döneminin varsayılanı 14'tür. Stop mesafesi varsayılan 2 ATR, hedef 2:1
 5. Günlük kayıp kilidi, aracı kurumun gününde botun ilk güvenilir gözlemindeki özkaynağı baz alır; limit görülürse gün bitene kadar yeni emir vermez. Günlük kilit ertesi sunucu gününde sıfırlanır.
 6. Zirve kaybı kilidi, gözlenen en yüksek özkaynağı baz alır. Kilit bir kez tetiklenince sonraki gün otomatik açılmaz. Demo hesapta kalıcı terminal değişkenleriyle saklanır.
 7. Bot kendisine ait ve tanıdığı sembollere ait olmayan pozisyon veya herhangi bir bekleyen emir algılarsa yeni pozisyon açmaz. Stop/target bulunmayan kendi pozisyonunda yeni emirleri durdurur ve demo pozisyonu kapatmayı dener. Bu kapatma başarısız olabilir; Journal kontrol edilmelidir.
+
+8. Emir yollanmadan önce kalıcı bir giriş kilidi yazılır. Broker açıkça reddederse veya gerçekleşen pozisyon SL/TP, miktar ve gerçek açılış fiyatıyla risk bütçesine uygun doğrulanırsa kilit temizlenir. Zaman aşımı, bağlantı sorunu, belirsiz/PLACED yanıt, görünmeyen pozisyon veya gerçekleşme sonrası bütçe aşımında kilit korunur; başka sembole emir gönderilmez ve yeniden başlatma da kilidi temizlemez. Açık pozisyonların koruma yönetimi devam eder. Demo History/Journal ile durum incelenmeden yeni deneme başlatılmaz.
 
 **Önemli ayrım:** Günlük/zirve kilidi mevcut pozisyonları zorla kapatmaz; SL/TP ve trailing yönetimi sürer. Fiyat boşluğu, komisyon, swap, fiyat kayması, ağ kesintisi, stop emrinin reddi ve likidite nedenleriyle gerçekleşen kayıp hedeflenen riskin üzerinde olabilir. Tam kapsamlı risk denetimi değildir. Aynı demo hesapta başka EA veya manuel işlem kullanmamak gerekir.
 
@@ -119,7 +122,9 @@ bash tests/run.sh
 ```
 
 - C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.017 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
-- Python ile 15 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
+- Python ile 19 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
+- 40 sentetik işlem senaryosu ve 170 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- [Sürüm 0.2 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
 - Bunlar MQL5 derleme testi veya backtest değildir.
 - GitHub Actions yapılandırması aynı kontrolleri push/PR olaylarında çalıştıracak şekilde eklenmiştir; çevrim içi koşu doğrulanmadı.
 
@@ -137,9 +142,13 @@ docs/
   images/             Özgün açıklayıcı PNG şemaları
   diagrams/           Şemaların Graphviz kaynakları
   TEST_PLAN.md        Derleme, backtest ve demo kabul listesi
+  TEST_RESULTS.md     Gerçekleştirilen yerel test sonuçları
 tests/
   risk_math_test.cpp  Ortak fonksiyonların birim testleri
   source_checks.py    Yapısal kaynak doğrulamaları
+  ea_scenarios.cpp    Ana EA için sentetik senaryolar
+  mock_mt5.hpp        Sınırlı, deterministik MT5 test doubles
+  translate_ea.py     MQL5 → C++ sınırlı sözdizimi adaptörü
   run.sh              Test komutu
 .github/workflows/
   checks.yml          Taşınabilir test otomasyonu
@@ -151,6 +160,7 @@ tests/
 - Demo ve tester dışında işlem açmaz. Gerçek hesap için sürüm yoktur. Telefon uygulamasının içinde EA çalışmaz.
 - Demo taraması 1 saniyelik timer ile çalışır; Strategy Tester'da ana grafik OnTick olaylarına bağlıdır. Birçok sembolün zaman senkronizasyonu, kotasyonlar ve işlem saatleri broker'a bağlıdır. Çok sembollü test ayrı doğrulanmalıdır.
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.
+- 0.1 sürümünden kalan eski/eksik terminal durum şeması 0.2 tarafından güvenli biçimde reddedilir. Önceki terminal değişkenlerini silerek kilidi sıfırlama; yeni bir ayrı demo hesabıyla ve test planıyla ilerle.
 - Açılış ve stop kapatma işlemlerinde boşluk, kısmi gerçekleşme veya broker reddi olabilir. Gönderilen emir kabul edilse bile pozisyonun açıldığı kesin değildir; konsol ve Journal kontrol edilmelidir. Bekleyen emir varsa yeni giriş engellenir. Trailing stop ağ/terminal çalışırken güncellenir.
 - MT5 grafiği üzerindeki metin paneli vardır; mobil bağımsız panel, Telegram bildirimleri, ekonomik haber takvimi filtresi ve otomatik VPS kurulumu henüz eklenmemiştir.
 - Piyasa verisi, gerçek hesap kimliği, parola, API anahtarı ve aracı kurum bilgileri bu depoya eklenmemelidir.

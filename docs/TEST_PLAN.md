@@ -1,4 +1,4 @@
-# RiskTrend 0.1 — Demo kabul testi
+# RiskTrend 0.2 — Demo kabul testi
 
 Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya gerçek para ile test yapılmaz. Aşağıdaki MT5 maddeleri bu sürümde henüz yürütülmemiştir.
 
@@ -25,7 +25,10 @@ Bu belge, prototipi doğrulamak için kontrol listesidir. Gerçek hesapta veya g
 | Sembolün kotasyonu eski | Emir yok |
 | Günlük eşik aşıldı | DAILY LOCK; ertesi broker gününde yeniden değerlendirme |
 | Zirve eşik aşıldı | PEAK LOCK; sonraki broker gününde de devam |
-| MT5 yeniden başlatıldı | Günlük/zirve durumu korunur; ilk yeni mum beklenir |
+| MT5 yeniden başlatıldı | Günlük/zirve ve belirsiz emir kilidi korunur; ilk yeni mum beklenir |
+| Emir kabul edildi fakat pozisyon doğrulanamıyor | ENTRY LOCK; sonraki sembollere ve restart sonrası yeni emir yok |
+| Gerçekleşme sonrası hesaplanan risk bütçeyi aşıyor | ENTRY LOCK; mevcut korumalı pozisyon izlenir |
+| Zaman aşımı / PLACED yanıtı | ENTRY LOCK; Journal ve History incelemesi |
 | Stop/target beklenmedik biçimde yok | Yeni girişler kilitli ve demo pozisyonu kapatma denemesi |
 | Trailing aktif | Stop sadece riski azaltan yöne gider; ticket doğru, hedef korunur |
 

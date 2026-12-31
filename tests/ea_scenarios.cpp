@@ -1,0 +1,158 @@
+#include "mock_mt5.hpp"
+#include "translated_ea.hpp"
+#include <stdexcept>
+
+// These are execution-logic tests with deterministic synthetic inputs.
+int cases=0, asserts=0;
+void check(bool x,const char* msg){++asserts;if(!x)throw std::runtime_error(msg);}
+void scenario(const char* name, void(*fn)()){
+ try{fn();++cases;std::cout<<"PASS  "<<name<<"\n";}
+ catch(const std::exception& e){std::cerr<<"FAIL  "<<name<<": "<<e.what()<<"\n";throw;}
+}
+void release(){if(ready||ownsLock||!markets.empty())OnDeinit(0);}
+void reset(bool preserveTerminal=false){
+ release();
+ if(!preserveTerminal)mock=MockState{};
+ else {mock.positions.clear();mock.pending=0;mock.entries=0;mock.modifies=0;mock.closes=0;}
+ markets.clear();trade=CTrade{};
+ tester=ownsLock=ready=fatal=false;login=0;server=prefix=lockName="";
+ dayId=dailyLocked=0;dayStart=peak=0;peakLocked=false;entryLocked=false;guard="Initializing";lastTrade="None";
+ InpSymbols="";InpTF=PERIOD_H1;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpAllowShort=true;
+ InpEnableEntries=true;InpRiskPct=.5;InpPortfolioPct=1.5;InpDailyLossPct=2;InpDrawdownPct=8;
+ InpMaxPositions=2;InpMaxLot=1;InpMaxFreeMarginPct=20;InpCostBufferPct=10;InpStopATR=2;InpRewardRisk=2;InpMaxSpreadATR=.15;
+ InpDeviationPoints=10;InpMaxTickAgeSec=120;InpMaxSignalDelaySec=300;InpTrailing=true;InpTrailStartATR=1.5;InpTrailATR=2;InpMagic=26012001;
+ if(!preserveTerminal){mock.symbols["SYN_A"]=MockSymbol{};mock.symbols["SYN_B"]=MockSymbol{};}
+ for(auto& [s,v]:mock.symbols){v.tick.time=mock.time;v.bar=mock.time;}
+}
+void start(){check(OnInit()==INIT_SUCCEEDED,"initialization failed");OnTimer();check(mock.entries==0,"initial bar traded");}
+void newbar(int seconds=3600){
+ mock.time+=seconds;
+ for(auto& [s,v]:mock.symbols){v.bar=mock.time;v.tick.time=mock.time;}
+}
+void expectNoEntry(const string& why){
+ OnTimer();check(mock.entries==0,"unexpected order");check(markets[0].status==why,"unexpected status");
+}
+MockSymbol& A(){return mock.symbols.at("SYN_A");}
+void shortSignal(){A().fast1=99.8;A().fast2=100.2;A().close=98;A().trend=101;A().rsi=40;}
+void realAccount(){reset();mock.accountMode=ACCOUNT_TRADE_MODE_REAL;check(OnInit()==INIT_FAILED,"real account accepted");OnTimer();check(mock.entries==0,"real order");}
+void contestAccount(){reset();mock.accountMode=ACCOUNT_TRADE_MODE_CONTEST;check(OnInit()==INIT_FAILED,"contest accepted");}
+void testerMode(){reset();mock.isTester=true;mock.accountMode=ACCOUNT_TRADE_MODE_REAL;check(OnInit()==INIT_SUCCEEDED,"tester rejected");OnTick();newbar();OnTick();check(mock.entries==1,"tester no simulated order");}
+void monitor(){reset();InpEnableEntries=false;start();newbar();expectNoEntry("Signal; guard blocked");check(guard=="MONITOR ONLY","monitor label");}
+void permissions(){reset();start();newbar();mock.terminalAllowed=false;expectNoEntry("Signal; guard blocked");}
+void changedAccount(){reset();start();newbar();mock.login++;OnTimer();check(mock.entries==0,"wrong account");}
+void invalidInputs(){reset();InpRiskPct=2;check(OnInit()==INIT_PARAMETERS_INCORRECT,"risk validation");}
+void invalidSymbol(){reset();InpSymbols="NO_SUCH_SYMBOL";check(OnInit()==INIT_FAILED,"invalid symbol accepted");}
+void warmup(){reset();start();newbar();A().bars=150;expectNoEntry("Indicators not ready");A().bars=300;OnTimer();check(mock.entries==1,"ready history not retried");}
+void buy(){
+ reset();start();newbar();OnTimer();check(mock.entries==1&&mock.positions.size()==1,"buy expected");
+ auto p=mock.positions.front();check(p.type==POSITION_TYPE_BUY&&p.sl<p.entry&&p.tp>p.entry,"buy protection");
+ double estimate=0;OrderCalcProfit(ORDER_TYPE_BUY,p.symbol,p.volume,p.entry+InpDeviationPoints*A().point,p.sl,estimate);
+ check(-estimate*1.1<=5.000001,"risk budget exceeded");
+ OnTimer();check(mock.entries==1,"duplicate order within bar");
+}
+void sell(){reset();shortSignal();start();newbar();OnTimer();check(mock.positions.size()==1,"sell expected");
+ auto p=mock.positions.front();check(p.type==POSITION_TYPE_SELL&&p.sl>p.entry&&p.tp<p.entry,"sell protection");}
+void noShort(){reset();InpAllowShort=false;shortSignal();start();newbar();expectNoEntry("No trend cross");}
+void noCross(){reset();A().fast2=100.3;start();newbar();expectNoEntry("No trend cross");}
+void late(){reset();start();newbar();mock.time+=InpMaxSignalDelaySec+1;expectNoEntry("Late bar skipped");}
+void stale(){reset();start();newbar();A().tick.time-=InpMaxTickAgeSec+1;expectNoEntry("No fresh quote");}
+void spread(){reset();start();newbar();A().tick.ask=100.10;expectNoEntry("High spread");}
+void minLot(){reset();start();newbar();A().minlot=1;A().step=1;expectNoEntry("Min lot too risky");}
+void margin(){reset();start();newbar();mock.freeMargin=.01;expectNoEntry("Risk/margin check failed");}
+void invalidMargin(){reset();start();newbar();mock.freeMargin=std::numeric_limits<double>::quiet_NaN();expectNoEntry("Risk/margin check failed");}
+void portfolioBudget(){
+ reset();InpSymbols="SYN_A,SYN_B";start();newbar();
+ mock.positions.push_back({42,InpMagic,"SYN_A",POSITION_TYPE_BUY,.5,100,99.5,102});
+ OnTimer();check(mock.entries==0,"portfolio risk exceeded");
+ check(markets[1].status=="No safe risk budget","portfolio block reason");
+}
+void fillOverRisk(){
+ reset();InpSymbols="SYN_A,SYN_B";start();newbar();mock.fillOffset=.3;OnTimer();
+ check(mock.entries==1&&entryLocked,"adverse fill over budget did not lock");
+ check(mock.positions.size()==1&&mock.positions[0].sl>0,"protected position unexpectedly removed");
+}
+void disconnected(){
+ reset();start();newbar();mock.connected=false;expectNoEntry("Signal; guard blocked");
+ check(guard=="FAULT / STATE UNAVAILABLE","disconnection label");
+}
+void noProfitCalc(){reset();start();newbar();A().profitOk=false;expectNoEntry("No safe risk budget");}
+void noStopOrder(){reset();start();newbar();A().orders=SYMBOL_ORDER_MARKET;expectNoEntry("Order mode blocked");}
+void pending(){reset();start();newbar();mock.pending=1;expectNoEntry("Pending order exists");}
+void foreign(){reset();start();newbar();mock.positions.push_back({1,999,"SYN_A",POSITION_TYPE_BUY,.1,100,99,101});expectNoEntry("Foreign/unmanaged position");check(mock.modifies==0&&mock.closes==0,"foreign position altered");}
+void multi(){
+ reset();InpSymbols=" SYN_A, SYN_B,SYN_A ";start();check(markets.size()==2,"dedupe");
+ newbar();OnTimer();check(mock.entries==2&&mock.positions.size()==2,"two symbols");
+ check(mock.positions[0].symbol!=mock.positions[1].symbol,"symbols repeated");
+}
+void maxPositions(){reset();InpSymbols="SYN_A,SYN_B";InpMaxPositions=1;start();newbar();OnTimer();check(mock.entries==1,"position max exceeded");check(markets[1].status=="Max positions","max status");}
+void rejected(){reset();start();newbar();mock.entryRetcode=TRADE_RETCODE_REJECT;OnTimer();check(mock.entries==1&&mock.positions.empty(),"reject handling");check(markets[0].status=="Order refused","reject label");}
+void ambiguousFill(){
+ reset();InpSymbols="SYN_A,SYN_B";start();newbar();mock.hideEntry=true;OnTimer();
+ check(mock.entries==1&&fatal,"unconfirmed request allowed another order");
+ newbar();OnTimer();check(mock.entries==1,"unconfirmed request retried");
+ reset(true);start();check(entryLocked&&guard=="ENTRY LOCK","restart lost unresolved entry lock");
+ newbar();OnTimer();check(mock.entries==0,"restart retried unresolved entry");
+}
+void timeout(){
+ reset();InpSymbols="SYN_A,SYN_B";start();newbar();mock.entryRetcode=TRADE_RETCODE_TIMEOUT;OnTimer();
+ check(mock.entries==1&&fatal,"timeout did not freeze entries");
+ newbar();OnTimer();check(mock.entries==1,"timeout retried");
+}
+void placed(){
+ reset();InpSymbols="SYN_A,SYN_B";start();newbar();mock.entryRetcode=TRADE_RETCODE_PLACED;OnTimer();
+ check(mock.entries==1&&fatal&&entryLocked,"placed but unconfirmed allowed second request");
+}
+void lockDay(){
+ reset();start();mock.equity=980;newbar();expectNoEntry("Signal; guard blocked");check(guard=="DAILY LOCK","daily lock");
+ mock.equity=1000;OnTimer();check(guard=="DAILY LOCK","same-day recovery cleared lock");
+ reset(true);start();check(guard=="DAILY LOCK","restart lost lock");
+ newbar(86400);OnTimer();check(guard=="SCAN","next day not unlocked");
+}
+void lockPeak(){
+ reset();start();mock.equity=1100;OnTimer();check(peak==1100,"peak not tracked");
+ mock.equity=1012;newbar();OnTimer();check(guard=="PEAK LOCK"&&mock.entries==0,"peak lock missing");
+ reset(true);newbar(86400);start();check(guard=="PEAK LOCK","restart/day lost peak lock");
+}
+void partialState(){
+ reset();start();string missing=prefix+"peak";release();mock.globals.erase(missing);
+ reset(true);check(OnInit()==INIT_FAILED,"partial state accepted");
+}
+void singleton(){
+ reset();start(); // Simulate registry lock being held by another EA.
+ string key=lockName;release();mock.globals[key]=1;ownsLock=false;markets.clear();ready=false;
+ check(OnInit()==INIT_FAILED,"second EA accepted");check(mock.globals[key]==1,"second EA released owner's lock");
+}
+void stateWriteFailure(){reset();mock.globalsWritable=false;start();newbar();expectNoEntry("Signal; guard blocked");check(fatal,"write failure not fatal");}
+void trailing(){
+ reset();start();newbar();OnTimer();check(mock.positions.size()==1,"entry absent");
+ auto old=mock.positions[0].sl,tp=mock.positions[0].tp;
+ A().tick.bid=100.5;A().tick.ask=100.51;OnTimer();check(mock.modifies==1,"stop not tightened");
+ double newSl=mock.positions[0].sl;check(newSl>old&&mock.positions[0].tp==tp,"bad trailing");
+ A().tick.bid=100.4;A().tick.ask=100.41;OnTimer();check(mock.modifies==1&&mock.positions[0].sl==newSl,"stop loosened");
+}
+void trailingShort(){
+ reset();shortSignal();start();newbar();OnTimer();check(mock.positions.size()==1,"short entry absent");
+ auto old=mock.positions[0].sl,tp=mock.positions[0].tp;
+ A().tick.bid=99.49;A().tick.ask=99.5;OnTimer();check(mock.modifies==1,"short stop not tightened");
+ double newSl=mock.positions[0].sl;check(newSl<old&&mock.positions[0].tp==tp,"bad short trailing");
+ A().tick.bid=99.59;A().tick.ask=99.6;OnTimer();check(mock.modifies==1,"short stop loosened");
+}
+void unprotected(){
+ reset();start();newbar();mock.omitStop=true;OnTimer();check(mock.positions.size()==1,"mock unprotected position missing");
+ OnTimer();check(fatal&&mock.closes==1&&mock.positions.empty(),"unprotected safety exit failed");
+ newbar();OnTimer();check(mock.entries==1,"entered after fatal fault");
+}
+int main(){
+ scenario("real account refusal",realAccount);scenario("contest account refusal",contestAccount);scenario("tester allowed",testerMode);
+ scenario("monitor-only default",monitor);scenario("trading permission disabled",permissions);scenario("changed account",changedAccount);
+ scenario("invalid settings",invalidInputs);scenario("unknown symbol",invalidSymbol);scenario("indicator warmup retry",warmup);
+ scenario("buy and exact risk bound",buy);scenario("sell with SL/TP",sell);scenario("short disabled",noShort);scenario("no new crossover",noCross);
+ scenario("late candle",late);scenario("stale quote",stale);scenario("wide spread",spread);scenario("minimum lot too large",minLot);
+ scenario("not enough margin",margin);scenario("invalid free margin",invalidMargin);scenario("portfolio budget exhausted",portfolioBudget);scenario("post-fill risk violation",fillOverRisk);scenario("disconnected terminal",disconnected);scenario("profit calculator unavailable",noProfitCalc);scenario("unsupported protection order",noStopOrder);
+ scenario("pending order",pending);scenario("foreign position isolation",foreign);scenario("simultaneous symbols and dedupe",multi);
+ scenario("maximum open positions",maxPositions);scenario("broker rejects order",rejected);scenario("unconfirmed fill blocks second order",ambiguousFill);scenario("timeout blocks another request",timeout);scenario("placed order uncertainty",placed);scenario("daily lock and restart",lockDay);
+ scenario("persistent peak lock",lockPeak);scenario("partial persisted state",partialState);scenario("single instance protection",singleton);
+ scenario("persistent write error",stateWriteFailure);scenario("long trailing monotonicity",trailing);scenario("short trailing monotonicity",trailingShort);
+ scenario("unprotected position emergency exit",unprotected);
+ release();std::cout<<"PASS: "<<cases<<" synthetic EA scenarios, "<<asserts<<" assertions. Not a real MT5 run.\n";
+}
