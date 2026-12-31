@@ -34,3 +34,8 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 2. H4 grafik ve D1 üst zaman dilimi seç. Derleme hata/uyarı kaydını sakla.
 3. Kapanmamış barda alarm oluşmadığını, bar replay'de doğrulanmış pivotların geleceğe çizilmediğini ve verisiz referansın adayları veto ettiğini kontrol et. DXY/BTC.D/TOTAL3 verisi erişilebilir olmalı; varsayılan Off.
 4. Gösterge bağımsızdır; webhook, otomatik emir veya EA ile birebir eşleştirme yoktur. MT5 portföy/risk yürütme testinin yerini almaz.
+
+### Windows CI deneme kaydı
+
+- [İlk deneme](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015160834): imzalı yükleyici çalıştı; standart `Include/Trade/Trade.mqh` oluşmadı, derleme adımı çalışmadı. Başarılı derleme değildir.
+- Sonraki denemede platformun yerel veri klasörü ilk açılışta hazırlanır; geçerli derleme çıktısını ayrı GitHub Actions sonucundan doğrulayın.
