@@ -18,3 +18,9 @@ c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -Werror -O2 \
 
 c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/market_replay.cpp -o "$tmp/market-replay"
 echo "PASS: offline candle replay utility compiled (not a broker backtest)."
+
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/research_replay_test.cpp -o "$tmp/research-test"
+"$tmp/research-test"
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/research_replay.cpp -o "$tmp/research-replay"
+python3 tests/walk_forward_test.py
+echo "PASS: research replay compiled and chronological selection tested."

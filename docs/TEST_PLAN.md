@@ -82,3 +82,9 @@ MT5 derleme ve testler geçerse, özel ve kişisel olmayan bir demo hesapla önc
 - Doji, yönlü mum, üç yöntem ve geçersiz OHLC durumlarını test edin.
 - Dış piyasa filtresini aynı/ters yön, eksik/seans dışı veri ve geçersiz sembolle test edin.
 - Pine Editor'da ayrı derleme ve bar replay, HTF kapanış zamanlaması ve alarm testi yapın. TradingView sinyalleri MT5 işlemleri ile otomatik eşlenmez.
+
+
+## v0.6 araştırma kapısı
+
+- Çevrimdışı 12 aday ve 3 ayrı ileri dönem için [sonuçları](RESEARCH_V06.md) inceleyin. NONE, başarısız seçimdir; otomatik ayar üretme.
+- [Native doğrulama](NATIVE_VALIDATION.md) sırasıyla yapılmadan broker veya Pine doğrulanmış sayılmamalı.

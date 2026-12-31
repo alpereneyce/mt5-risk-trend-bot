@@ -1,5 +1,5 @@
-// RiskTrend v0.5 — DEMO + Strategy Tester only. Educational prototype.
-#property version "0.50"
+// RiskTrend v0.6 — DEMO + Strategy Tester only. Educational prototype.
+#property version "0.60"
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
@@ -752,7 +752,7 @@ void Scan(const int i,const bool allow)
 void Panel(const double eq)
 {
    if(tester && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   string panel="RiskTrend 0.5 | DEMO ONLY\n"+
+   string panel="RiskTrend 0.6 | DEMO ONLY\n"+
      "Status: "+guard+" | Entries: "+(InpEnableEntries?"ON":"OFF")+"\n"+
      StringFormat("Equity %.2f | Day start %.2f | Peak %.2f\n",eq,dayStart,peak)+
      StringFormat("Daily DD %.2f%% / %.2f%% | Peak DD %.2f%% / %.2f%%\n",

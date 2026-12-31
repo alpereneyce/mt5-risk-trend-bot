@@ -42,3 +42,18 @@ checks = {
 for name, pattern in checks.items():
     assert re.search(pattern, source, re.DOTALL), name
 print(f"PASS: {len(checks)} structural source checks (not MQL5 compilation).")
+
+# Pine structural guard checks only; NOT Pine Editor compilation.
+pine=(root / "TradingView/RiskTrend_Analysis.pine").read_text()
+pine_checks={
+    "Pine v6 indicator": r"(?m)^//@version=6\nindicator\(",
+    "strict higher timeframe": r"timeframe\.in_seconds\(contextTF\)\s*<=\s*timeframe\.in_seconds\(\)",
+    "confirmed context expressions": r"request\.security\(ticker, contextTF, \[close\[1\], ta\.sma\(close, fastLen\)\[1\], ta\.sma\(close, slowLen\)\[1\], time_close\[1\]\], lookahead=barmerge\.lookahead_on",
+    "confirmed long": r"buy = barstate\.isconfirmed",
+    "confirmed short": r"sell = barstate\.isconfirmed",
+    "pivot previous confirmation": r"hadH = not na\(ph\[1\]\).*?hadL = not na\(pl\[1\]\)",
+}
+for name,pattern in pine_checks.items():
+    assert re.search(pattern,pine,re.DOTALL), name
+assert not re.search(r"\bstrategy\.(entry|order|exit|close)\(",pine), "indicator must not place strategy orders"
+print(f"PASS: {len(pine_checks)+1} Pine structural checks (not Pine compilation).")

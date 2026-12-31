@@ -1,0 +1,60 @@
+{
+  "source": "https://api.binance.com/api/v3/klines",
+  "market": "Binance spot, USDT quote",
+  "start": "2022-01-01",
+  "end_exclusive": "2026-12-31",
+  "daily": "aggregated from six UTC H4 bars",
+  "series": [
+    {
+      "symbol": "BTCUSDT",
+      "h4": {
+        "file": "BTCUSDT_H4.csv",
+        "rows": 10950,
+        "sha256": "af76aa0918a6d553379c760e7407872aa22162970924f6340323d1944720ac2b",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798660800
+      },
+      "d1": {
+        "file": "BTCUSDT_D1.csv",
+        "rows": 1825,
+        "sha256": "75f648c595b59fb432866f5db5c51b7ccc08b4d8221edda8a19680ecf228de7a",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798588800
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "h4": {
+        "file": "ETHUSDT_H4.csv",
+        "rows": 10950,
+        "sha256": "3814f0a17c753477afcd260f2aafa9a47046a67fea5f48582cc9e39261b8a71a",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798660800
+      },
+      "d1": {
+        "file": "ETHUSDT_D1.csv",
+        "rows": 1825,
+        "sha256": "c3a55154af40436b52507c91316f3a2bcf472cfd6aa3014d4f6b3a23fd42a1e6",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798588800
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "h4": {
+        "file": "SOLUSDT_H4.csv",
+        "rows": 10950,
+        "sha256": "b6cefc5058c57e09d8e07d0d791aacc4e80c7ddf43eae9e8ebe5bc71bdcf91cc",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798660800
+      },
+      "d1": {
+        "file": "SOLUSDT_D1.csv",
+        "rows": 1825,
+        "sha256": "514eeb3af2d7f47d80c62f4fa84fbfc6b2955389533a0b03af5cc65bd7df5f34",
+        "start_unix": 1640995200,
+        "last_open_unix": 1798588800
+      }
+    }
+  ]
+}

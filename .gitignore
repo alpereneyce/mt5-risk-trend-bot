@@ -8,3 +8,5 @@
 .env.*
 __pycache__/
 .DS_Store
+
+native-compile-output/

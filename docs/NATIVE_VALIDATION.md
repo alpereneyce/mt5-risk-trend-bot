@@ -1,0 +1,36 @@
+# Native doğrulama — MetaEditor, Strategy Tester, TradingView
+
+Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamalarının kontrol listesidir. **Taşınabilir test başarısı gerçek MT5 veya Pine derleme başarısı anlamına gelmez.** 31 Aralık 2026'da çalışma alanı Linux, Wine ve MetaEditor kurulu değil. TradingView Supercharts oturumunda Pine Editor erişilebilir değildi; giriş gerekmektedir. Pine kaynak kodu için gerçek derleme sonucu alınmadı.
+
+## A. Windows MetaEditor
+
+[Resmî kurulum](https://www.metatrader5.com/en/download), [derleme bilgisi](https://www.metatrader5.com/en/metaeditor/help/development/compile) ve [komut satırı derleyici](https://www.metatrader5.com/en/metaeditor/help/beginning/integration_ide).
+
+1. Kurulu MT5'te File → Open Data Folder; `MQL5/Experts/RiskTrend/` içine kaynak ve üç MQH dosyasını birlikte koy. MetaEditor'da F7.
+2. 0 hata ve 0 uyarı bekle; gerçek güncel EX5 ve derleme logu olmadan geçerli kabul etme.
+3. Alternatif olarak PowerShell ile **kurulu, güvenilir** MetaEditor'a karşı test et:
+
+```powershell
+./tools/compile_metaeditor.ps1 -Editor "C:\Program Files\MetaTrader 5\metaeditor64.exe" -Mql5Directory "C:\...\MQL5"
+```
+
+`Mql5Directory` gerçek veri klasörüdür; `Include\Trade\Trade.mqh` mevcut olmalı. Araç yalnızca geçici kaynak kopyasını derler, fresh EX5 + 0 error/0 warning logu ister; hesap açmaz, EA çalıştırmaz. GitHub'da deneysel Windows iş akışı (`Native MetaEditor compile (experimental)`) resmî imzalı yükleyiciyle tek kullanımlık runner'da derlemeyi denemek için eklenmiştir; kurulumu ve derlemeyi başarısız olduğunda başarılı gibi göstermez. Çalıştırma sonucu Actions'tan kontrol edilir.
+
+## B. Strategy Tester ve demo forward
+
+[MetaTrader 5 Strategy Tester](https://www.metatrader5.com/en/terminal/help/algotrading/testing).
+Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `InpEnableEntries=false` ile gözlem, sonra sadece tester/demo için açıkça izin ver. Kurulu terminalde:
+- Tek sembolle (broker sembolü) giriş zaman dilimi H4, D1 üst bağlamı ve yeterli 202+ kapalı günlük mum.
+- Every tick based on real ticks; spread, komisyon, swap ve kontrat büyüklüğünü doğrula.
+- Forex, altın, kripto ve endeksleri ayrı ayrı; çoklu sembol senkronizasyonunu ayrıca test et. Broker'da olmayan makro sembolleri açma.
+- Sinyal, hesaplanan lot, ilk stop ve hedef, reject, trailing, günlük/zirve kilidi, yeniden başlama, gap, haber dönemi, marjin ve portföy sınırlarını test et.
+- MT5 raporunu, Journal/Experts loglarını, build, sembol, veri tarihi ve varsayımlarla sakla. Geçmişe uyarlamayı ayrı, ileri bölümü ayrı tut. Demo forward sonucu görülmeden başarı sayma.
+
+## C. Pine Editor
+
+[Resmî Pine Editor kurulum](https://www.tradingview.com/support/solutions/43000711497-how-to-create-a-new-script/) ve [HTF verisi](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/).
+
+1. TradingView hesabıyla giriş yap, Pine Editor → yeni Indicator. Bu depodaki `TradingView/RiskTrend_Analysis.pine` dosyasını yapıştır; Add to chart.
+2. H4 grafik ve D1 üst zaman dilimi seç. Derleme hata/uyarı kaydını sakla.
+3. Kapanmamış barda alarm oluşmadığını, bar replay'de doğrulanmış pivotların geleceğe çizilmediğini ve verisiz referansın adayları veto ettiğini kontrol et. DXY/BTC.D/TOTAL3 verisi erişilebilir olmalı; varsayılan Off.
+4. Gösterge bağımsızdır; webhook, otomatik emir veya EA ile birebir eşleştirme yoktur. MT5 portföy/risk yürütme testinin yerini almaz.

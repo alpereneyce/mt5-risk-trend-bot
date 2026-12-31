@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.5 / eğitim amaçlı prototip.** Yeni analiz araçları ve isteğe bağlı filtreler eklendi; taşınabilir testler için GitHub Actions sonucuna bakın; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
+> **Sürüm: 0.6 / eğitim amaçlı prototip.** 32.850 kapanmış H4 mumuyla 12 adayın kronolojik ileri testi tamamlandı; hiçbir aday seçim koşullarını geçmedi. Varsayılan otomatik giriş kapalı ve risk limitleri değişmedi. Gerçek terminal doğrulamaları için [native kontrol listesi](docs/NATIVE_VALIDATION.md) ve GitHub Actions sonuçlarına bakın.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -15,7 +15,9 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [Kanal araştırması ve yöntemler](docs/CHANNEL_RESEARCH.md)
 - [Analiz programları ve genişletilmiş araştırma (v0.5)](docs/PLATFORMS.md)
 - [TradingView göstergesi ve kurulum](TradingView/README.md)
-- [Geçmiş piyasa verisi deneyi](docs/MARKET_REPLAY.md)
+- [Geçmiş piyasa verisi deneyi (v0.4)](docs/MARKET_REPLAY.md)
+- [v0.6 çok yıllı ileri test ve parametre araştırması](docs/RESEARCH_V06.md)
+- [Gerçek MetaEditor, MT5 ve Pine doğrulama adımları](docs/NATIVE_VALIDATION.md)
 - [Risk yönetimi](#risk-yönetimi)
 - [Telefonla kurulum](#telefonla-kurulum)
 - [Parametreler](#parametreler)
@@ -169,6 +171,12 @@ RSI aralıkları 0–100 içinde, sıralı ve birbirinden ayrık olmalıdır (sa
 
 ## Test ve doğrulama
 
+**v0.6 sonuçları:** 2022 ısınma, 2023–2025 seçim yılları, 2024–2026 ayrı ileri test. Üç dönem de aday seçemedi; sonuçlar gizlenmedi ve varsayılan risk ayarları değiştirilmedi.
+
+![Semboller arası bağımsız ileri dönem R sonuçları](docs/images/research-v06.png)
+
+[Detaylı rapor](docs/RESEARCH_V06.md) ve [tüm aday sonuçları](docs/research-v06/candidate_results.csv). Tarihsel spot OHLC simülasyonu, MT5 broker backtest değil.
+
 ### Bu sürümde çalıştırılan kontroller
 
 ```bash
@@ -225,7 +233,7 @@ tools/
 
 ## Sınırlamalar ve sonraki adımlar
 
-- MetaEditor ve MT5 terminali bu geliştirme ortamında bulunmadığı için henüz gerçek MQL5 derlemesi veya broker yürütme testi yapılmadı.
+- Bu Linux çalışma alanında MT5/MetaEditor kurulu değildir; ayrı deneysel Windows Actions derlemesinin son durumunu ve gerçek terminal kontrol listesini inceleyin. Broker yürütme ve Pine Editor doğrulaması yoktur.
 - Demo ve tester dışında işlem açmaz. Gerçek hesap için sürüm yoktur. Telefon uygulamasının içinde EA çalışmaz.
 - Demo taraması 1 saniyelik timer ile çalışır; Strategy Tester'da ana grafik OnTick olaylarına bağlıdır. Birçok sembolün zaman senkronizasyonu, kotasyonlar ve işlem saatleri broker'a bağlıdır. Çok sembollü test ayrı doğrulanmalıdır.
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.
