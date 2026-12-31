@@ -38,6 +38,15 @@ Araç H4, Model=4 (gerçek tick modu), 2025–2026, 10.000 sanal USD, tek sembol
 
 **31 Aralık 2026, v0.7 [gerçek Windows koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866):** kurulum ve gerçek derleme başarılı, 0 hata/0 uyarı (2796 ms), [EX5/log artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866/artifacts/18358951503). Tester başlatıldı, `blocked_no_verified_report` döndü; [durum artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866/artifacts/18357494412). Hiçbir broker kimlik bilgisi sağlanmadı; geçerli rapor oluşmadı. Bu durumun kesin sebebi (broker verisi, bağlantı veya terminal başlangıcı) doğrulanamadı. İş akışı tester adımında başarısız; derleme adımı başarılıdır. Tekrarlı otomatik tester denemeleri bundan sonra manuel girişle çalıştırılır. TradingView oturumsuz grafik ekranı tekrar kontrol edildi; Pine Editor erişilemedi, gerçek Pine derlemesi hâlâ bekliyor.
 
+### v0.8 Windows sonucu (1 Ocak 2027, Türkiye saati)
+
+[Native CI koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626), kaynak commit `bd11b540ec7c61272db157abca34e1c8dbf8edaf`:
+
+- **MetaEditor 0 hata / 0 uyarı**, 2863 ms. [EX5 ve derleme logu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626/artifacts/18359872551).
+- PowerShell araçları sözdizimi, dokuz sentetik heartbeat ekranı durumu ve kapalı terminalde fail-closed gözlem testi başarılı; zamanlanmış görevin `-WhatIf` önizlemesi başarılı. Bu, uzak VPS üzerinde gerçek dağıtım değildir.
+- EURUSD/H4, Model=4 tester tekrar başlatıldı. [Durum artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626/artifacts/18360257724): terminal kendi kendine çıkmış, `exit_code=-1000012353`, `report_exists=false`, `credentials_supplied=false`; dört ayrıştırılmış hata kategorisi eşleşmedi. Kesin çıkış nedeni doğrulanamadı. **Gerçek broker backtesti tamamlanmadı.** Derleme ve monitör adımları başarılı olsa da tester adımı başarısızdır. İsteğe bağlı tester manuel çalıştırılır; operatör ayrılmış portable terminali daha önce oturum açılmış demo broker ve geçmiş veriyle sağlamalıdır.
+- [Taşınabilir test koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757714) başarılı, 79 sentetik EA senaryosu/308 assertion.
+
 ## C. Pine Editor
 
 [Resmî Pine Editor kurulum](https://www.tradingview.com/support/solutions/43000711497-how-to-create-a-new-script/) ve [HTF verisi](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/).

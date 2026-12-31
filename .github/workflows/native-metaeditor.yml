@@ -101,11 +101,11 @@ jobs:
           ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -WhatIf
           Write-Output "PASS: monitor reported stopped terminal and task preview made no changes."
       - name: Attempt native Strategy Tester (real tick mode, no account credentials)
-        if: (github.event_name == 'workflow_dispatch' && inputs.run_tester) || github.ref == 'refs/heads/research-v08'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_tester
         shell: pwsh
         run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5
       - name: Retain tester attempt status (never upload account journals)
-        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.run_tester) || github.ref == 'refs/heads/research-v08')
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_tester
         uses: actions/upload-artifact@v4
         with:
           name: strategy-tester-attempt
