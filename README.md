@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.6 / eğitim amaçlı prototip.** 32.850 kapanmış H4 mumuyla 12 adayın kronolojik ileri testi tamamlandı; hiçbir aday seçim koşullarını geçmedi. Varsayılan otomatik giriş kapalı ve risk limitleri değişmedi. [Gerçek MetaEditor derlemesi](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015733492) **0 hata, 0 uyarı** ile tamamlandı; gerçek broker Strategy Tester ve Pine Editor doğrulamaları bekliyor.
+> **Sürüm: 0.7 / eğitim amaçlı prototip.** v0.6 kripto araştırmasına ek olarak dört seans piyasasında 38.745 H1 mum, 8 aday ve iki maliyet senaryosu test edildi. Seçim şartlarını hiçbir aday geçmedi; EA kaynakları ve varsayılan giriş kilidi değişmedi. [v0.7 raporu](docs/RESEARCH_V07.md), [VPS demo planı](docs/VPS_RUNBOOK.md). Gerçek MetaEditor derlemesi v0.6’da 0 hata/0 uyarı ile kanıtlandı. Native tester ve Pine doğrulaması ayrı kabul kapılarıdır.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -16,6 +16,8 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [Analiz programları ve genişletilmiş araştırma (v0.5)](docs/PLATFORMS.md)
 - [TradingView göstergesi ve kurulum](TradingView/README.md)
 - [Geçmiş piyasa verisi deneyi (v0.4)](docs/MARKET_REPLAY.md)
+- [v0.7 seans piyasaları araştırması](docs/RESEARCH_V07.md)
+- [VPS demo işletim planı](docs/VPS_RUNBOOK.md)
 - [v0.6 çok yıllı ileri test ve parametre araştırması](docs/RESEARCH_V06.md)
 - [Gerçek MetaEditor, MT5 ve Pine doğrulama adımları](docs/NATIVE_VALIDATION.md)
 - [Risk yönetimi](#risk-yönetimi)
@@ -77,6 +79,12 @@ Yalnızca trendin sürüyor olması sinyal değildir; yeni kapanmış mumda teti
 ATR döneminin varsayılanı 14'tür. Stop mesafesi varsayılan 2 ATR, hedef 2:1 ödül/risk oranıdır. Stop ve hedef fiyatı tick büyüklüğüne ve aracı kurum stop/freeze seviyelerine göre düzenlenir. Trailing stop yalnızca mevcut stopu iyileştirir; geri gevşetmez. Varsayılanlar sadece tekrarlanabilir demo deneyleri içindir.
 
 ![Sinyalden emre geçiş ve engelleme noktaları](docs/images/decision.png)
+
+## v0.7 seans araştırması
+
+![Dört seans piyasasında stres maliyeti karşılaştırması](docs/images/session-research-v07.png)
+
+Forex, altın vadeli, S&P 500 vadeli ve AAPL için H1 OHLC verisiyle 2025 seçim / 2026 ileri kontrolü tamamlandı. [Sonuçlar, veri kapsamı ve sınırlamalar](docs/RESEARCH_V07.md). Varsayılan H4 EA’ya araştırma adayları aktarılmadı.
 
 ## Risk yönetimi
 
@@ -190,6 +198,7 @@ bash tests/run.sh
 - Python ile 33 MQL5 yapısal kaynak kontrolü ve 7 Pine yapısal kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
 - 76 sentetik işlem senaryosu ve 296 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
 - `extended_math_test.cpp`: 28 ek OBO/TOBO, üçgen, mum ve dış piyasa kontrolü.
+- `session_replay_test.cpp` ve `session_history_test.py`: seans boşlukları, günlük veri kullanılabilirliği, stop önceliği, veri karantinası ve kronolojik seçim.
 - `research_replay_test.cpp`: 30 replay model kontrolü; `walk_forward_test.py`: 10 veri ve kronolojik aday seçimi testi.
 - [Windows native derleme denemeleri ve platform kabul listesi](docs/NATIVE_VALIDATION.md).
 - [Sürüm 0.4 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
@@ -245,7 +254,7 @@ tools/
 
 ## Sınırlamalar ve sonraki adımlar
 
-- Linux çalışma alanında MT5 yoktur; Windows GitHub Actions üzerinden gerçek MetaEditor derlemesi 0 hata/0 uyarı ile doğrulandı. Broker Strategy Tester, yürütme ve Pine Editor doğrulaması yoktur.
+- Linux çalışma alanında MT5 yoktur; Windows GitHub Actions üzerinden gerçek MetaEditor derlemesi 0 hata/0 uyarı ile doğrulandı. Native Strategy Tester deneme aracı ve iş akışı eklendi; gerçek broker raporu ve Pine Editor derlemesi gereklidir.
 - Demo ve tester dışında işlem açmaz. Gerçek hesap için sürüm yoktur. Telefon uygulamasının içinde EA çalışmaz.
 - Demo taraması 1 saniyelik timer ile çalışır; Strategy Tester'da ana grafik OnTick olaylarına bağlıdır. Birçok sembolün zaman senkronizasyonu, kotasyonlar ve işlem saatleri broker'a bağlıdır. Çok sembollü test ayrı doğrulanmalıdır.
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.

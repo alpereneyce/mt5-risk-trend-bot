@@ -24,3 +24,9 @@ c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/research_replay_test.cpp -o "$tmp
 c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/research_replay.cpp -o "$tmp/research-replay"
 python3 tests/walk_forward_test.py
 echo "PASS: research replay compiled and chronological selection tested."
+
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/session_replay_test.cpp -o "$tmp/session-test"
+"$tmp/session-test"
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/session_replay.cpp -o "$tmp/session-replay"
+python3 tests/session_history_test.py
+echo "PASS: session-aware replay and prior-year-only selection."

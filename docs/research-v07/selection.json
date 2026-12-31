@@ -1,0 +1,6 @@
+{
+  "selection_train_2025": null,
+  "holdout_used_for_selection": false,
+  "promotion": "none",
+  "reason": "Offline OHLC only; native broker and independent forward demo validation required."
+}

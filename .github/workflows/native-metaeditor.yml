@@ -2,7 +2,7 @@ name: Native MetaEditor compile (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [research-v06]
+    branches: [research-v06, research-v07]
 permissions:
   contents: read
 jobs:
@@ -54,6 +54,7 @@ jobs:
           }
           if (!$mql) { throw "MT5 standard library not initialized after first launch." }
           Write-Output "MQL5 standard library ready: $mql"
+          "MT5_TERMINAL=$terminalExe" >> $env:GITHUB_ENV
           "MT5_EDITOR=$editor" >> $env:GITHUB_ENV
           "MT5_MQL5=$mql" >> $env:GITHUB_ENV
       - name: Compile only (no terminal trading or broker credentials)
@@ -67,4 +68,17 @@ jobs:
           path: |
             native-compile-output/compile.log
             native-compile-output/RiskTrend.ex5
+          if-no-files-found: ignore
+
+      - name: Attempt native Strategy Tester (real tick mode, no account credentials)
+        if: github.ref == 'refs/heads/research-v07'
+        shell: pwsh
+        run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5
+      - name: Retain tester attempt status (never upload account journals)
+        if: always() && github.ref == 'refs/heads/research-v07'
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-tester-attempt
+          path: |
+            native-tester-output/status.json
           if-no-files-found: ignore

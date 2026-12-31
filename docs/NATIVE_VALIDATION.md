@@ -26,6 +26,16 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 - Sinyal, hesaplanan lot, ilk stop ve hedef, reject, trailing, günlük/zirve kilidi, yeniden başlama, gap, haber dönemi, marjin ve portföy sınırlarını test et.
 - MT5 raporunu, Journal/Experts loglarını, build, sembol, veri tarihi ve varsayımlarla sakla. Geçmişe uyarlamayı ayrı, ileri bölümü ayrı tut. Demo forward sonucu görülmeden başarı sayma.
 
+### Tek kullanımlık Windows terminalinde otomatik tester denemesi (v0.7)
+
+[Resmî komut satırı yapılandırması](https://www.metatrader5.com/en/terminal/help/start_advanced/start). Sadece ayrı portable MT5 kurulumunda, varsa operatörün zaten kurduğu demo bağlantısı ile:
+
+```powershell
+./tools/run_mt5_tester.ps1 -Terminal "C:\MT5-test\terminal64.exe" -Expert "C:\build\RiskTrend.ex5" -Symbol EURUSD
+```
+
+Araç H4, Model=4 (gerçek tick modu), 2025–2026, 10.000 sanal USD, tek sembol, optimizasyon kapalı, sadece yerel ajan ve tester parametresinde giriş izni yapılandırır. Normal grafiklerde algoritmik işlem kapalıdır; mevcut MT5 süreçleri açıksa başlamaz. Rapor yoksa başarısız döner; rapor oluşsa bile veri kalitesi, giriş parametreleri, maliyetler ve Journal elle doğrulanmadan kabul değildir. Hesap bilgileri içerebilecek yerel rapor/günlükleri paylaşma. GitHub research-v07 Windows koşusu yalnız durum JSON'unu yükler, hesap bilgisi sağlamaz.
+
 ## C. Pine Editor
 
 [Resmî Pine Editor kurulum](https://www.tradingview.com/support/solutions/43000711497-how-to-create-a-new-script/) ve [HTF verisi](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/).

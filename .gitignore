@@ -10,3 +10,4 @@ __pycache__/
 .DS_Store
 
 native-compile-output/
+native-tester-output/
