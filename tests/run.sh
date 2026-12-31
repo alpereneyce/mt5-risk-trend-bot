@@ -30,3 +30,8 @@ c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/session_replay_test.cpp -o "$tmp/
 c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/session_replay.cpp -o "$tmp/session-replay"
 python3 tests/session_history_test.py
 echo "PASS: session-aware replay and prior-year-only selection."
+
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/h4_replay_test.cpp -o "$tmp/h4-test"
+"$tmp/h4-test"
+c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/h4_replay.cpp -o "$tmp/h4-replay"
+python3 tests/h4_selection_test.py

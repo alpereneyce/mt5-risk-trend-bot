@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.7 / eğitim amaçlı prototip.** v0.6 kripto araştırmasına ek olarak dört seans piyasasında 38.745 H1 mum, 8 aday ve iki maliyet senaryosu test edildi. Seçim şartlarını hiçbir aday geçmedi; EA kaynakları ve varsayılan giriş kilidi değişmedi. [v0.7 raporu](docs/RESEARCH_V07.md), [VPS demo planı](docs/VPS_RUNBOOK.md). v0.7 [gerçek MetaEditor derlemesi](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866) 0 hata/0 uyarı ile başarılı. Aynı koşuda native Strategy Tester geçerli rapor oluşturmadı; Pine Editor oturum gerektiriyor. [Taşınabilir CI](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810886) başarılı.
+> **Sürüm: 0.8 / eğitim amaçlı prototip.** Altı yeni piyasada 68.285 H1 mumdan 15.826 tamamlanmış H4 grup üretildi; 8 aday ve 3 maliyet senaryosu incelendi. Seçim kapısını hiçbir aday geçmedi, risk varsayılanları korunuyor. Demo için yerel heartbeat ve Windows gözlem görevi eklendi. [v0.8 araştırma raporu](docs/RESEARCH_V08.md) · [VPS planı](docs/VPS_RUNBOOK.md). Gerçek broker raporu ve Pine Editor doğrulaması ayrı kabul kapılarıdır.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -16,6 +16,7 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [Analiz programları ve genişletilmiş araştırma (v0.5)](docs/PLATFORMS.md)
 - [TradingView göstergesi ve kurulum](TradingView/README.md)
 - [Geçmiş piyasa verisi deneyi (v0.4)](docs/MARKET_REPLAY.md)
+- [v0.8 H4 araştırması ve demo operasyonu](docs/RESEARCH_V08.md)
 - [v0.7 seans piyasaları araştırması](docs/RESEARCH_V07.md)
 - [VPS demo işletim planı](docs/VPS_RUNBOOK.md)
 - [v0.6 çok yıllı ileri test ve parametre araştırması](docs/RESEARCH_V06.md)
@@ -85,6 +86,12 @@ ATR döneminin varsayılanı 14'tür. Stop mesafesi varsayılan 2 ATR, hedef 2:1
 ![Dört seans piyasasında stres maliyeti karşılaştırması](docs/images/session-research-v07.png)
 
 Forex, altın vadeli, S&P 500 vadeli ve AAPL için H1 OHLC verisiyle 2025 seçim / 2026 ileri kontrolü tamamlandı. [Sonuçlar, veri kapsamı ve sınırlamalar](docs/RESEARCH_V07.md). Varsayılan H4 EA’ya araştırma adayları aktarılmadı.
+
+## v0.8 — yeni H4 aday araştırması
+
+![Altı piyasada H4 net R karşılaştırması](docs/images/h4-research-v08.png)
+
+Yeni strateji adayları yalnız çevrimdışı araştırma araçlarında; EA giriş mantığına aktarılmadı. [288 sonuç ve yöntem](docs/RESEARCH_V08.md).
 
 ## Risk yönetimi
 
@@ -196,7 +203,7 @@ bash tests/run.sh
 - C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.040 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
 - v0.4 `TechnicalMath.mqh` temelinde 36 assertion: pivot, retest, trend çizgisi, ikili formasyon, RSI uyumsuzluğu ve çanak-kulp.
 - Python ile 33 MQL5 yapısal kaynak kontrolü ve 7 Pine yapısal kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
-- 76 sentetik işlem senaryosu ve 296 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- 79 sentetik işlem senaryosu ve 308 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
 - `extended_math_test.cpp`: 28 ek OBO/TOBO, üçgen, mum ve dış piyasa kontrolü.
 - `session_replay_test.cpp` ve `session_history_test.py`: seans boşlukları, günlük veri kullanılabilirliği, stop önceliği, veri karantinası ve kronolojik seçim.
 - `research_replay_test.cpp`: 30 replay model kontrolü; `walk_forward_test.py`: 10 veri ve kronolojik aday seçimi testi.
@@ -260,7 +267,7 @@ tools/
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.
 - 0.1 sürümünden kalan eski/eksik terminal durum şeması 0.2 ve sonraki sürümler tarafından güvenli biçimde reddedilir. Önceki terminal değişkenlerini silerek kilidi sıfırlama; yeni bir ayrı demo hesabıyla ve test planıyla ilerle.
 - Açılış ve stop kapatma işlemlerinde boşluk, kısmi gerçekleşme veya broker reddi olabilir. Gönderilen emir kabul edilse bile pozisyonun açıldığı kesin değildir; konsol ve Journal kontrol edilmelidir. Bekleyen emir varsa yeni giriş engellenir. Trailing stop ağ/terminal çalışırken güncellenir.
-- MT5 grafiği üzerindeki metin paneli vardır; mobil bağımsız panel, Telegram bildirimleri, ekonomik haber takvimi filtresi ve otomatik VPS kurulumu henüz eklenmemiştir.
+- MT5 grafiği üzerindeki metin paneli vardır; mobil bağımsız panel, Telegram bildirimleri, ekonomik haber takvimi filtresi henüz eklenmemiştir. Windows VPS için salt gözlem görevi ve yerel demo heartbeat vardır; gerçek VPS kurulumu ve broker oturumu operatör gerektirir.
 - Piyasa verisi, gerçek hesap kimliği, parola, API anahtarı ve aracı kurum bilgileri bu depoya eklenmemelidir.
 
 ### Resmî dokümantasyon

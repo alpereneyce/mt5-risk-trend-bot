@@ -38,13 +38,13 @@ inline const std::vector<SessionCandidate>& sessionCandidates(){
  };return cs;
 }
 inline ResearchSignal sessionSignal(const Series& bars,const Series& daily,const Indicators& ind,
-                                    size_t i,const SessionCandidate& c){
+                                    size_t i,const SessionCandidate& c,long long candleSeconds=3600){
  ResearchSignal s{};
  if(i<202)return s;
  s.atr=ind.atr[i];
  if(!(s.atr>0))return s;
- if(c.base.ema&&!c.channel)return researchSignal(bars,daily,ind,i,3600,c.base);
- const int regime=sessionRegime(daily,bars[i].time+3600);
+ if(c.base.ema&&!c.channel)return researchSignal(bars,daily,ind,i,candleSeconds,c.base);
+ const int regime=sessionRegime(daily,bars[i].time+candleSeconds);
  if(!regime)return s;
  if(c.channel){
   double high=bars[i-1].high,low=bars[i-1].low;

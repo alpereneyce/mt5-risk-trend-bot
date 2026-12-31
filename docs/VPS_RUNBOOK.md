@@ -16,3 +16,16 @@
 7. GitHub Actions geçici runner'dır; VPS olarak kullanılmaz. Uzun süreli demo yürütme doğrulaması için süre, işlem sayısı, gerçek maliyet, kayıp ve hata ölçümleri kaydedilir.
 
 PowerShell gözlem aracı Windows ortamında denenmelidir; Linux taşınabilir testleri gerçek Windows/VPS çalışması değildir.
+
+## v0.8 — EA heartbeat ve zamanlanmış gözlem
+
+EA v0.8'i demo grafiğine **giriş izni kapalı** şekilde ekle. 30 saniyede bir `MQL5/Files/RiskTrend/heartbeat.csv` yazılır; normal EA kaldırma işleminde silinir. Hesap kimliği, bakiye, broker adı veya emir kaydı yoktur. Dosya yalnızca EA'nın öz bildirimidir: dışarıdan doğrulanmış broker bağlantısı, emir gerçekleşmesi veya işlemlerin kârlılığı değildir.
+
+Windows'ta önizleme ve kurulum:
+
+```powershell
+./tools/install_monitor_task.ps1 -Terminal "C:\MT5\terminal64.exe" -DataDirectory "C:\MT5" -WhatIf
+./tools/install_monitor_task.ps1 -Terminal "C:\MT5\terminal64.exe" -DataDirectory "C:\MT5"
+```
+
+Bu görev mevcut Windows kullanıcısının interaktif oturumunda her 5 dakikada bir yalnız gözlem çalıştırır; kullanıcı oturumu kapalıysa çalışma garantisi yoktur. `DataDirectory` MT5 File → Open Data Folder menüsünde görülen gerçek klasör olmalıdır. Görev hiçbir terminali otomatik başlatmaz/durdurmaz ve emir izni açmaz. JSON varsayılan olarak `%LOCALAPPDATA%\RiskTrend\health.json`. `demo_monitor_only` normal izleme; eski/eksik/geçersiz heartbeat, bağlantı kaybı, risk kilidi veya çalışmayan terminal kod 2 ile bildirilir. İşlem etkinlik öz bildirimi, bağımsız doğrulanmış bağlantı veya gerçek iş emri değildir. Kullanıcının VPS erişimi ve demo oturumu olmadan uygulanmış dağıtım sayılamaz.

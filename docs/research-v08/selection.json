@@ -1,0 +1,42 @@
+{
+  "train_selection": null,
+  "train_rejection_reasons": {
+    "donchian20": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset",
+      "asset_realized_dd_over_12R"
+    ],
+    "donchian55": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "donchian55_eff": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "donchian55_wide": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "donchian55_wide_eff": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "ema_d1": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "technical": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ],
+    "technical_costgate": [
+      "less_than_5_trades_in_one_or_more_assets",
+      "nonpositive_asset"
+    ]
+  },
+  "training_pick_passed_holdout": false,
+  "holdout_used_for_selection": false,
+  "promotion": "none",
+  "reason": "Research only; new universe but retrospective, actual broker ticks and independent forward demo required."
+}

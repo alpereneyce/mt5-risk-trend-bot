@@ -17,6 +17,7 @@ using uint = unsigned int;
 using ulong = unsigned long;
 using ENUM_TIMEFRAMES = int;
 using ENUM_ORDER_TYPE = int;
+constexpr int FILE_WRITE=1,FILE_CSV=2,FILE_ANSI=4,FILE_SHARE_READ=8;
 constexpr int PERIOD_H1=60, PERIOD_H4=240, PERIOD_D1=1440, PERIOD_W1=10080, INVALID_HANDLE=-1, MODE_SMA=0, MODE_EMA=1, PRICE_CLOSE=1;
 constexpr int INIT_SUCCEEDED=0, INIT_FAILED=1, INIT_PARAMETERS_INCORRECT=2;
 constexpr double EMPTY_VALUE=std::numeric_limits<double>::max();
@@ -66,6 +67,9 @@ struct MockState {
  std::vector<MockPosition> positions;
  ulong selected=0,nextTicket=1;
  string panel="";
+ bool fileWritable=true;
+ int heartbeatOpens=0;
+ std::vector<string> heartbeatRows;
 };
 inline MockState mock;
 inline string _Symbol="SYN_A";
@@ -92,6 +96,17 @@ inline int StringSplit(const string& s,char sep,std::vector<string>& out){
  size_t start=0;for(;;){auto p=s.find(sep,start);out.push_back(s.substr(start,p==string::npos?string::npos:p-start));if(p==string::npos)break;start=p+1;}return int(out.size());
 }
 inline datetime TimeCurrent(){return mock.time;}
+inline datetime TimeGMT(){return mock.time;}
+inline int FileOpen(const string&,int,char){
+ if(!mock.fileWritable)return INVALID_HANDLE;
+ mock.heartbeatOpens++;mock.heartbeatRows.clear();return 1;
+}
+template<class... A> uint FileWrite(int,A&&... a){
+ std::ostringstream s;size_t n=0;((s<<(n++?",":"")<<a),...);
+ mock.heartbeatRows.push_back(s.str());return uint(s.str().size());
+}
+inline void FileClose(int){}
+inline bool FileDelete(const string&){mock.heartbeatRows.clear();return true;}
 inline datetime TimeTradeServer(){return mock.time;}
 inline bool TimeToStruct(datetime now,MqlDateTime& out){
  std::time_t t=now; auto p=std::gmtime(&t); if(!p)return false;out={p->tm_year+1900,p->tm_mon+1,p->tm_mday};return true;

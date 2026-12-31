@@ -262,6 +262,23 @@ void candleBadOpen(){
  start();newbar(14400);expectNoEntry("Candle open data not ready");
  A().openOffset=-.1;OnTimer();check(mock.entries==1,"valid open recovery failed");
 }
+void heartbeatMonitor(){
+ reset();InpEnableEntries=false;start();
+ check(mock.heartbeatOpens==1&&mock.heartbeatRows.size()==2,"heartbeat missing");
+ check(mock.heartbeatRows.back().find(",1,0,1,MONITOR ONLY")!=string::npos,"incorrect monitor heartbeat");
+ OnTimer();check(mock.heartbeatOpens==1,"heartbeat not throttled");
+ mock.time+=31;mock.connected=false;OnTimer();
+ check(mock.heartbeatRows.back().find(",0,0,0,FAULT / STATE UNAVAILABLE")!=string::npos,"disconnected heartbeat falsely healthy");
+ OnDeinit(0);check(mock.heartbeatRows.empty(),"heartbeat not removed");
+}
+void heartbeatFailure(){
+ reset();mock.fileWritable=false;start();newbar();OnTimer();
+ check(mock.entries==1,"telemetry failure altered trade engine");
+}
+void noTesterHeartbeat(){
+ reset();mock.isTester=true;check(OnInit()==INIT_SUCCEEDED,"tester failed");
+ OnTick();newbar();OnTick();check(mock.heartbeatOpens==0,"tester wrote heartbeat");
+}
 int main(){
  scenario("real account refusal",realAccount);scenario("contest account refusal",contestAccount);scenario("tester allowed",testerMode);
  scenario("monitor-only default",monitor);scenario("trading permission disabled",permissions);scenario("changed account",changedAccount);
@@ -288,5 +305,6 @@ int main(){
  scenario("same macro context",macroSame);scenario("inverse macro context",macroInverse);scenario("opposing macro veto",macroOpposite);
  scenario("macro unavailable retry",macroUnavailable);scenario("duplicate macro rejected",macroDuplicate);scenario("active macro missing",macroMissing);
  scenario("doji veto",candleDoji);scenario("strong closed candle",candlePass);scenario("open data retry",candleBadOpen);
+ scenario("local demo heartbeat and disconnect",heartbeatMonitor);scenario("heartbeat I/O failure isolated",heartbeatFailure);scenario("tester has no heartbeat",noTesterHeartbeat);
  release();std::cout<<"PASS: "<<cases<<" synthetic EA scenarios, "<<asserts<<" assertions. Not a real MT5 run.\n";
 }

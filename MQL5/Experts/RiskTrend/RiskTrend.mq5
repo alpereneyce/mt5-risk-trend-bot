@@ -1,5 +1,5 @@
-// RiskTrend v0.6 — DEMO + Strategy Tester only. Educational prototype.
-#property version "1.060" // Compiler metadata; project release remains v0.6
+// RiskTrend v0.8 — DEMO + Strategy Tester only. Educational prototype.
+#property version "1.080" // Compiler metadata; project release v0.8
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
@@ -104,6 +104,8 @@ int dayId=0, dailyLocked=0;
 double dayStart=0, peak=0;
 bool peakLocked=false, entryLocked=false;
 string guard="Initializing", lastTrade="None";
+datetime heartbeatLastAttempt=0;
+const string heartbeatPath="RiskTrend\\heartbeat.csv";
 
 bool DemoAllowed()
 {
@@ -311,6 +313,7 @@ bool AddMacroRef(const int i,string s,const RTMacroMode mode)
 }
 int OnInit()
 {
+   heartbeatLastAttempt=0;
    ResetMacroRefs();
    tester=MQLInfoInteger(MQL_TESTER)!=0;
    if(!DemoAllowed()) { Print("DEMO ONLY: real and contest accounts refused."); return INIT_FAILED; }
@@ -383,7 +386,11 @@ void OnDeinit(const int reason)
       if(macroRefs[k].slow!=INVALID_HANDLE) IndicatorRelease(macroRefs[k].slow);
    }
    ResetMacroRefs();
-   if(ownsLock) GlobalVariableSetOnCondition(lockName,0,1);
+   if(ownsLock)
+   {
+      if(!tester) FileDelete(heartbeatPath);
+      GlobalVariableSetOnCondition(lockName,0,1);
+   }
    ready=false; Comment("");
 }
 bool Buffer(const int handle,const int shift,double &value)
@@ -747,7 +754,7 @@ void Scan(const int i,const bool allow)
 void Panel(const double eq)
 {
    if(tester && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   string panel="RiskTrend 0.6 | DEMO ONLY\n"+
+   string panel="RiskTrend 0.8 | DEMO ONLY\n"+
      "Status: "+guard+" | Entries: "+(InpEnableEntries?"ON":"OFF")+"\n"+
      StringFormat("Equity %.2f | Day start %.2f | Peak %.2f\n",eq,dayStart,peak)+
      StringFormat("Daily DD %.2f%% / %.2f%% | Peak DD %.2f%% / %.2f%%\n",
@@ -760,6 +767,21 @@ void Panel(const double eq)
       if(markets[i].analysis!="") panel+="  "+markets[i].analysis+"\n";
    }
    Comment(panel);
+}
+// Demo-only local telemetry. Never contains account ID, server, equity, trade or credentials.
+void WriteHeartbeat(const bool stateOk)
+{
+   if(tester || !ready || !ownsLock || !SameAccount()) return;
+   datetime now=TimeGMT();
+   if(now<=0 || (heartbeatLastAttempt>0 && now>=heartbeatLastAttempt && now-heartbeatLastAttempt<30)) return;
+   heartbeatLastAttempt=now; // throttle even on I/O failure; never change trading permissions
+   int file=FileOpen(heartbeatPath,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ,',');
+   if(file==INVALID_HANDLE) { Print("RiskTrend heartbeat write unavailable"); return; }
+   uint header=FileWrite(file,"schema","utc_unix","connected","entries_enabled","state_ok","guard");
+   uint row=FileWrite(file,1,(long)now,(int)TerminalInfoInteger(TERMINAL_CONNECTED),
+                     (int)InpEnableEntries,(int)stateOk,guard);
+   FileClose(file);
+   if(header==0 || row==0) Print("RiskTrend heartbeat incomplete");
 }
 void Cycle()
 {
@@ -779,6 +801,7 @@ void Cycle()
    if(entryLocked) guard="ENTRY LOCK";
    else if(fatal) guard="FAULT / STATE UNAVAILABLE";
    Panel(equity);
+   WriteHeartbeat(stateOk && !fatal);
 }
 void OnTimer() { if(!tester) Cycle(); }
 void OnTick() { if(tester) Cycle(); }

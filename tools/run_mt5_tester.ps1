@@ -58,10 +58,16 @@ Visual=0
 "@ | Set-Content -LiteralPath $config -Encoding ascii
 $status = "blocked_no_verified_report"
 $p = $null
+$exited = $false
+$exitCode = $null
+$reportExists = $false
+$diagnostics = [ordered]@{login_or_authorization=$false;connection=$false;history=$false;initialization=$false}
 try {
     $p = Start-Process -FilePath $terminal -ArgumentList @("/portable","/config:`"$config`"") -PassThru
     $exited = $p.WaitForExit($TimeoutSeconds * 1000)
-    if ($exited -and (Test-Path -LiteralPath $report)) {
+    if ($exited) { $exitCode=$p.ExitCode }
+    $reportExists=Test-Path -LiteralPath $report
+    if ($exited -and $reportExists) {
         Copy-Item -LiteralPath $report -Destination (Join-Path $out "report.htm")
         $html = Get-Content -LiteralPath $report -Raw
         # This is deliberately not automatic performance acceptance. A reviewer must inspect
@@ -79,13 +85,21 @@ try {
             $latest = Get-ChildItem -LiteralPath $source -Filter '*.log' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($latest) {
                 $util = $folder.Replace('\','-')
-                Get-Content -LiteralPath $latest.FullName -Tail 100 | Set-Content -LiteralPath (Join-Path $out "$util.txt") -Encoding utf8
+                $tail = @(Get-Content -LiteralPath $latest.FullName -Tail 100)
+                $tail | Set-Content -LiteralPath (Join-Path $out "$util.txt") -Encoding utf8
+                # Export only coarse categories, never raw messages or account/server data.
+                $joined = $tail -join "
+"
+                if ($joined -match '(?i)authorization failed|login failed|no account|not authorized|invalid account') { $diagnostics.login_or_authorization=$true }
+                if ($joined -match '(?i)no connection|not connected|connection failed|network unavailable') { $diagnostics.connection=$true }
+                if ($joined -match '(?i)no history|history.*(failed|unavailable)|no tick data|not enough data') { $diagnostics.history=$true }
+                if ($joined -match '(?i)initialization failed|cannot start|failed to start') { $diagnostics.initialization=$true }
             }
         }
     }
     Remove-Item -LiteralPath (Join-Path $profiles $set) -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $eaDir -Recurse -Force -ErrorAction SilentlyContinue
-    @{status=$status;symbol=$Symbol;model=4;period="H4";from="2025.01.01";to="2026.12.30";credentials_supplied=$false} |
+    @{status=$status;symbol=$Symbol;model=4;period="H4";from="2025.01.01";to="2026.12.30";credentials_supplied=$false;terminal_exited=$exited;exit_code=$exitCode;report_exists=$reportExists;diagnostic_categories=$diagnostics} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out "status.json") -Encoding utf8
 }
 Write-Output "Strategy Tester status: $status"

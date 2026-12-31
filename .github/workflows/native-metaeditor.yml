@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [research-v06, research-v07]
+    branches: [research-v06, research-v07, research-v08]
 permissions:
   contents: read
 jobs:
@@ -79,7 +79,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1")) {
+          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1","tools/install_monitor_task.ps1","tools/heartbeat_reader.ps1","tests/heartbeat_reader_test.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path,[ref]$tokens,[ref]$errors) | Out-Null
@@ -97,13 +97,15 @@ jobs:
           if ($proc.ExitCode -ne 2 -or $status.status -ne "terminal_not_running" -or $status.verified_ea_operation -ne $false) {
             throw "Health monitor did not fail closed in the stopped-terminal smoke test."
           }
-          Write-Output "PASS: monitor reported stopped terminal without modifying the installation."
+          ./tests/heartbeat_reader_test.ps1
+          ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -WhatIf
+          Write-Output "PASS: monitor reported stopped terminal and task preview made no changes."
       - name: Attempt native Strategy Tester (real tick mode, no account credentials)
-        if: github.event_name == 'workflow_dispatch' && inputs.run_tester
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_tester) || github.ref == 'refs/heads/research-v08'
         shell: pwsh
         run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5
       - name: Retain tester attempt status (never upload account journals)
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_tester
+        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.run_tester) || github.ref == 'refs/heads/research-v08')
         uses: actions/upload-artifact@v4
         with:
           name: strategy-tester-attempt
