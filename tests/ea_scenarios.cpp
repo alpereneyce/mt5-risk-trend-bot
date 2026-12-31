@@ -20,9 +20,10 @@ void reset(bool preserveTerminal=false){
  InpSymbols="";InpTF=PERIOD_H1;InpStrategy=RT_STRATEGY_EMA;InpFastEMA=20;InpSlowEMA=50;InpTrendEMA=200;InpRSIPeriod=14;InpATRPeriod=14;InpEntryMode=RT_ENTRY_BOTH;InpRSIBuyMin=52;InpRSIBuyMax=70;InpRSISellMin=30;InpRSISellMax=48;InpAllowLong=true;InpAllowShort=true;
  InpContextTF=PERIOD_D1;InpTechFastMA=50;InpTechSlowMA=200;InpLookback=80;InpPivotWing=2;
  InpLevelToleranceATR=.25;InpPatternDepthATR=1;InpGoldenCross=true;InpMAPullback=true;InpLevelBreakRetest=true;
- InpTrendlineBreak=true;InpDoublePattern=true;InpCupHandle=false;InpRSIDivergence=true;InpRequireDivergence=false;
+ InpTrendlineBreak=true;InpDoublePattern=true;InpCupHandle=false;InpHeadShoulders=false;InpTriangles=false;InpCandleMode=RT_CANDLE_OFF;InpRSIDivergence=true;InpRequireDivergence=false;
  InpMinRSIDifference=3;InpDivergenceMaxAge=16;InpMinConfirmations=1;InpUseWeeklyRSI=false;InpWeeklyBuyFloor=37;
- InpWeeklySellCeiling=63;InpReferenceSymbol="";InpStructureStop=true;InpStructureBufferATR=.25;InpMaximumStopATR=4;
+ InpWeeklySellCeiling=63;InpReferenceSymbol="";InpMacroSymbol1="";InpMacroSymbol2="";InpMacroSymbol3="";
+ InpMacroMode1=RT_MACRO_OFF;InpMacroMode2=RT_MACRO_OFF;InpMacroMode3=RT_MACRO_OFF;InpStructureStop=true;InpStructureBufferATR=.25;InpMaximumStopATR=4;
  InpEnableEntries=true;InpRiskPct=.5;InpPortfolioPct=1.5;InpDailyLossPct=2;InpDrawdownPct=8;
  InpMaxPositions=2;InpMaxLot=1;InpMaxFreeMarginPct=20;InpCostBufferPct=10;InpStopATR=2;InpRewardRisk=2;InpMaxSpreadATR=.15;
  InpDeviationPoints=10;InpMaxTickAgeSec=120;InpMaxSignalDelaySec=300;InpTrailing=true;InpTrailStartATR=1.5;InpTrailATR=2;InpMagic=26012001;
@@ -225,6 +226,42 @@ void techConfluenceVeto(){
  techFixture();InpMinConfirmations=2;start();newbar(14400);OnTimer();check(mock.entries==0,"single trigger met confluence 2");
 }
 void techSpread(){techFixture();start();newbar(14400);A().tick.ask=100.1;expectNoEntry("High spread");}
+void macroSame(){
+ techFixture();InpMacroSymbol1="SYN_B";InpMacroMode1=RT_MACRO_SAME;
+ start();newbar(14400);OnTimer();check(mock.entries==1,"matching macro blocked");
+}
+void macroInverse(){
+ techFixture();InpMacroSymbol1="SYN_B";InpMacroMode1=RT_MACRO_INVERSE;
+ auto& b=mock.symbols["SYN_B"];b.contextFast=99;b.contextSlow=100;b.contextClose=98;
+ start();newbar(14400);OnTimer();check(mock.entries==1,"inverse bearish macro did not permit buy");
+}
+void macroOpposite(){
+ techFixture();InpMacroSymbol1="SYN_B";InpMacroMode1=RT_MACRO_INVERSE;
+ start();newbar(14400);expectNoEntry("Macro trend veto: SYN_B");
+}
+void macroUnavailable(){
+ techFixture();InpMacroSymbol1="SYN_B";InpMacroMode1=RT_MACRO_SAME;mock.symbols["SYN_B"].contextReady=false;
+ start();newbar(14400);expectNoEntry("Macro data not ready: SYN_B");
+ mock.symbols["SYN_B"].contextReady=true;OnTimer();check(mock.entries==1,"macro data recovery");
+}
+void macroDuplicate(){
+ techFixture();InpMacroSymbol1=InpMacroSymbol2="SYN_B";InpMacroMode1=InpMacroMode2=RT_MACRO_SAME;
+ check(OnInit()==INIT_FAILED,"duplicate context allowed");
+}
+void macroMissing(){techFixture();InpMacroMode1=RT_MACRO_SAME;check(OnInit()==INIT_FAILED,"blank active macro allowed");}
+void candleDoji(){
+ techFixture();InpCandleMode=RT_CANDLE_NO_DOJI;A().openOffset=0;
+ start();newbar(14400);expectNoEntry("Candle confirmation veto");
+}
+void candlePass(){
+ techFixture();InpCandleMode=RT_CANDLE_DIRECTIONAL;A().openOffset=-.22;
+ start();newbar(14400);OnTimer();check(mock.entries==1,"strong candle blocked");
+}
+void candleBadOpen(){
+ techFixture();InpCandleMode=RT_CANDLE_NO_DOJI;A().openOffset=-99;
+ start();newbar(14400);expectNoEntry("Candle open data not ready");
+ A().openOffset=-.1;OnTimer();check(mock.entries==1,"valid open recovery failed");
+}
 int main(){
  scenario("real account refusal",realAccount);scenario("contest account refusal",contestAccount);scenario("tester allowed",testerMode);
  scenario("monitor-only default",monitor);scenario("trading permission disabled",permissions);scenario("changed account",changedAccount);
@@ -248,5 +285,8 @@ int main(){
  scenario("invalid reference rejected",techReferenceUnavailable);scenario("technical monitor",techMonitor);
  scenario("technical history retry",techMissingCandle);scenario("technical invalid timeframe",techInvalid);
  scenario("technical confluence veto",techConfluenceVeto);scenario("technical spread guard",techSpread);
+ scenario("same macro context",macroSame);scenario("inverse macro context",macroInverse);scenario("opposing macro veto",macroOpposite);
+ scenario("macro unavailable retry",macroUnavailable);scenario("duplicate macro rejected",macroDuplicate);scenario("active macro missing",macroMissing);
+ scenario("doji veto",candleDoji);scenario("strong closed candle",candlePass);scenario("open data retry",candleBadOpen);
  release();std::cout<<"PASS: "<<cases<<" synthetic EA scenarios, "<<asserts<<" assertions. Not a real MT5 run.\n";
 }

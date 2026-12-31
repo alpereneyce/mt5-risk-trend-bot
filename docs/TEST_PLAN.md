@@ -73,3 +73,12 @@ Geçmiş performans gelecekteki performansı garanti etmez. Backtest ve demo son
 ## 5. Demo ileri test
 
 MT5 derleme ve testler geçerse, özel ve kişisel olmayan bir demo hesapla önce yalnızca izleme, sonrasında kontrollü sanal emir testi yapılır. Birkaç farklı volatilite koşulu, piyasa kapanışı/açılışı, kotasyon kesintisi, yeniden başlatma ve retcode senaryoları görülmelidir. VPS bağlantısı koptuğunda MT5'in çalıştığı, mobil uygulamada pozisyonların görünürlüğü ayrı doğrulanmalıdır.
+
+
+## v0.5 ek kontrolleri
+
+- Varsayılan kapalı yeni filtrelerle v0.4 davranışı korunur.
+- OBO/TOBO ve üçgen: pivot teyidinden önce veya eski kırılımla giriş yapılmaz.
+- Doji, yönlü mum, üç yöntem ve geçersiz OHLC durumlarını test edin.
+- Dış piyasa filtresini aynı/ters yön, eksik/seans dışı veri ve geçersiz sembolle test edin.
+- Pine Editor'da ayrı derleme ve bar replay, HTF kapanış zamanlaması ve alarm testi yapın. TradingView sinyalleri MT5 işlemleri ile otomatik eşlenmez.

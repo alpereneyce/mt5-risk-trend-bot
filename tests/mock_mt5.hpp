@@ -45,6 +45,7 @@ struct MockSymbol {
  double contextFast=100.5,contextSlow=99.8,contextClose=101,weeklyRSI=50;
  datetime contextOverride=0; bool contextReady=true;
  std::vector<MockBar> candles;
+ double openOffset=-.05;
  double point=.01,ticksize=.01,minlot=.01,maxlot=100,limit=100,step=.01,contract=100,margin=10;
  int stop=0,freeze=0,digits=2,mode=SYMBOL_TRADE_MODE_FULL,orders=7,bars=300;
  bool buffer=true,profitOk=true,marginOk=true,fillOk=true;
@@ -163,6 +164,7 @@ inline double iClose(const string& s,int tf,int shift){
  if(shift>=1&&shift<=int(v.candles.size()))return v.candles.at(shift-1).close;
  return shift==1?v.close:(shift==2?v.close2:0);
 }
+inline double iOpen(const string& s,int tf,int shift){return iClose(s,tf,shift)+mock.symbols.at(s).openOffset;}
 inline double iHigh(const string& s,int,int shift){auto& v=mock.symbols.at(s);return shift>=1&&shift<=int(v.candles.size())?v.candles.at(shift-1).high:0;}
 inline double iLow(const string& s,int,int shift){auto& v=mock.symbols.at(s);return shift>=1&&shift<=int(v.candles.size())?v.candles.at(shift-1).low:0;}
 inline int Bars(const string& s,int){return mock.symbols.at(s).bars;}

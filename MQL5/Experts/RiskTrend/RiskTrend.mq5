@@ -1,10 +1,11 @@
-// RiskTrend v0.4 — DEMO + Strategy Tester only. Educational prototype.
-#property version "0.40"
+// RiskTrend v0.5 — DEMO + Strategy Tester only. Educational prototype.
+#property version "0.50"
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
 #include "RiskMath.mqh"
 #include "TechnicalMath.mqh"
+#include "CandleMath.mqh"
 
 input group "01 | Market and strategy"
 input string          InpSymbols="";          // CSV broker symbols; blank = chart symbol
@@ -37,6 +38,9 @@ input bool            InpLevelBreakRetest=true;
 input bool            InpTrendlineBreak=true;
 input bool            InpDoublePattern=true;
 input bool            InpCupHandle=false; // Experimental geometric proxy, opt-in
+input bool            InpHeadShoulders=false; // Experimental, opt-in
+input bool            InpTriangles=false;     // Experimental, opt-in
+input RTCandleMode    InpCandleMode=RT_CANDLE_OFF;
 input bool            InpRSIDivergence=true;
 input bool            InpRequireDivergence=false;
 input double          InpMinRSIDifference=3.0;
@@ -46,6 +50,12 @@ input bool            InpUseWeeklyRSI=false; // Optional guard, not universal BT
 input double          InpWeeklyBuyFloor=37.0;
 input double          InpWeeklySellCeiling=63.0;
 input string          InpReferenceSymbol=""; // Optional broker reference, e.g. BTC for altcoins
+input string          InpMacroSymbol1=""; // Exact broker symbol, not a TradingView ticker
+input RTMacroMode     InpMacroMode1=RT_MACRO_OFF;
+input string          InpMacroSymbol2="";
+input RTMacroMode     InpMacroMode2=RT_MACRO_OFF;
+input string          InpMacroSymbol3="";
+input RTMacroMode     InpMacroMode3=RT_MACRO_OFF;
 input bool            InpStructureStop=true;
 input double          InpStructureBufferATR=0.25;
 input double          InpMaximumStopATR=4.0;
@@ -85,6 +95,8 @@ Market markets[];
 CTrade trade;
 int referenceFast=INVALID_HANDLE, referenceSlow=INVALID_HANDLE;
 string referenceSymbol="";
+struct RTMacroRef { string symbol; int fast,slow; RTMacroMode mode; };
+RTMacroRef macroRefs[3];
 bool tester=false, ownsLock=false, ready=false, fatal=false;
 long login=0;
 string server="", prefix="", lockName="";
@@ -199,13 +211,16 @@ void TechnicalSettings(RTTechnicalSettings &p)
    p.golden=InpGoldenCross; p.reclaim=InpMAPullback; p.levels=InpLevelBreakRetest;
    p.trendlines=InpTrendlineBreak; p.doublePattern=InpDoublePattern; p.cup=InpCupHandle;
    p.divergence=InpRSIDivergence; p.requireDivergence=InpRequireDivergence;
+   p.headShoulders=InpHeadShoulders; p.triangles=InpTriangles;
 }
 bool ValidTechnicalInputs()
 {
    if(InpStrategy==RT_STRATEGY_EMA) return true;
    if(InpStrategy!=RT_STRATEGY_TECHNICAL) return false;
    RTTechnicalSettings p; TechnicalSettings(p);
-   return RTValidTechnical(p) && InpTechFastMA>=2 && InpTechSlowMA>InpTechFastMA &&
+   return RTValidTechnical(p) && RTValidCandleMode(InpCandleMode) &&
+          RTValidMacroMode(InpMacroMode1) && RTValidMacroMode(InpMacroMode2) &&
+          RTValidMacroMode(InpMacroMode3) && InpTechFastMA>=2 && InpTechSlowMA>InpTechFastMA &&
           InpTechSlowMA<=2000 && PeriodSeconds(InpContextTF)>PeriodSeconds(InpTF) &&
           Good(InpWeeklyBuyFloor) && Good(InpWeeklySellCeiling) &&
           InpWeeklyBuyFloor>=0 && InpWeeklyBuyFloor<=50 && InpWeeklySellCeiling>=50 &&
@@ -274,8 +289,29 @@ bool AddMarket(const string s)
       (InpStrategy==RT_STRATEGY_TECHNICAL && markets[i].contextFast!=INVALID_HANDLE &&
        markets[i].contextSlow!=INVALID_HANDLE && (!InpUseWeeklyRSI || markets[i].weeklyRSI!=INVALID_HANDLE)));
 }
+void ResetMacroRefs()
+{
+   for(int k=0;k<3;k++)
+   {
+      macroRefs[k].symbol=""; macroRefs[k].mode=RT_MACRO_OFF;
+      macroRefs[k].fast=INVALID_HANDLE; macroRefs[k].slow=INVALID_HANDLE;
+   }
+}
+bool AddMacroRef(const int i,string s,const RTMacroMode mode)
+{
+   if(mode==RT_MACRO_OFF) return true;
+   StringTrimLeft(s); StringTrimRight(s);
+   if(s=="" || !SymbolSelect(s,true)) { Print("Macro symbol unavailable: ",s); return false; }
+   for(int k=0;k<i;k++) if(macroRefs[k].mode!=RT_MACRO_OFF && macroRefs[k].symbol==s)
+   { Print("Duplicate macro symbol: ",s); return false; }
+   macroRefs[i].symbol=s; macroRefs[i].mode=mode;
+   macroRefs[i].fast=iMA(s,InpContextTF,InpTechFastMA,0,MODE_SMA,PRICE_CLOSE);
+   macroRefs[i].slow=iMA(s,InpContextTF,InpTechSlowMA,0,MODE_SMA,PRICE_CLOSE);
+   return macroRefs[i].fast!=INVALID_HANDLE && macroRefs[i].slow!=INVALID_HANDLE;
+}
 int OnInit()
 {
+   ResetMacroRefs();
    tester=MQLInfoInteger(MQL_TESTER)!=0;
    if(!DemoAllowed()) { Print("DEMO ONLY: real and contest accounts refused."); return INIT_FAILED; }
    if(!ValidInputs()) { Print("Invalid inputs."); return INIT_PARAMETERS_INCORRECT; }
@@ -312,6 +348,10 @@ int OnInit()
          if(referenceFast==INVALID_HANDLE || referenceSlow==INVALID_HANDLE) return INIT_FAILED;
       }
    }
+   if(InpStrategy==RT_STRATEGY_TECHNICAL &&
+      (!AddMacroRef(0,InpMacroSymbol1,InpMacroMode1) ||
+       !AddMacroRef(1,InpMacroSymbol2,InpMacroMode2) ||
+       !AddMacroRef(2,InpMacroSymbol3,InpMacroMode3))) return INIT_FAILED;
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpDeviationPoints);
    trade.SetAsyncMode(false);
@@ -337,6 +377,12 @@ void OnDeinit(const int reason)
    if(referenceFast!=INVALID_HANDLE) IndicatorRelease(referenceFast);
    if(referenceSlow!=INVALID_HANDLE) IndicatorRelease(referenceSlow);
    referenceFast=INVALID_HANDLE; referenceSlow=INVALID_HANDLE; referenceSymbol="";
+   for(int k=0;k<3;k++)
+   {
+      if(macroRefs[k].fast!=INVALID_HANDLE) IndicatorRelease(macroRefs[k].fast);
+      if(macroRefs[k].slow!=INVALID_HANDLE) IndicatorRelease(macroRefs[k].slow);
+   }
+   ResetMacroRefs();
    if(ownsLock) GlobalVariableSetOnCondition(lockName,0,1);
    ready=false; Comment("");
 }
@@ -598,6 +644,11 @@ void ScanTechnical(const int i,const datetime bar,const bool allow)
    if(referenceSymbol!="" &&
       !ContextRegime(referenceSymbol,referenceFast,referenceSlow,bar,reference))
    { markets[i].status="Reference data not ready"; return; }
+   int macroRegimes[3]={0,0,0};
+   for(int k=0;k<3;k++)
+      if(macroRefs[k].mode!=RT_MACRO_OFF &&
+         !ContextRegime(macroRefs[k].symbol,macroRefs[k].fast,macroRefs[k].slow,bar,macroRegimes[k]))
+      { markets[i].status="Macro data not ready: "+macroRefs[k].symbol; return; }
    double weekly=50;
    if(InpUseWeeklyRSI)
    {
@@ -619,6 +670,23 @@ void ScanTechnical(const int i,const datetime bar,const bool allow)
          !Buffer(markets[i].rsi,shift,w.bars[k].rsi) || w.bars[k].rsi<0 || w.bars[k].rsi>100)
       { markets[i].status="Technical candles not ready"; return; }
    }
+   RTFiveCandles candleWindow;
+   for(int k=0;k<5;k++)
+   {
+      candleWindow.b[k].open=0; candleWindow.b[k].high=0;
+      candleWindow.b[k].low=0; candleWindow.b[k].close=0;
+   }
+   if(InpCandleMode!=RT_CANDLE_OFF)
+   {
+      for(int k=0;k<5;k++)
+      {
+         candleWindow.b[k].open=iOpen(s,InpTF,k+1);
+         candleWindow.b[k].high=w.bars[k].high; candleWindow.b[k].low=w.bars[k].low;
+         candleWindow.b[k].close=w.bars[k].close;
+         if(!Good(candleWindow.b[k].open) || !RTValidOHLC(candleWindow.b[k]))
+         { markets[i].status="Candle open data not ready"; return; }
+      }
+   }
    if(iTime(s,InpTF,0)!=bar) return;
    markets[i].lastBar=bar;
    RTTechnicalResult result;
@@ -627,6 +695,14 @@ void ScanTechnical(const int i,const datetime bar,const bool allow)
    markets[i].analysis=StringFormat("Context %d | B:%d S:%d | RSI %.1f | div %d/%d",
        context,result.buyFlags,result.sellFlags,w.bars[0].rsi,(int)result.bullDiv,(int)result.bearDiv);
    int signal=result.signal;
+   if(signal!=0)
+   {
+      for(int k=0;k<3;k++)
+         if(!RTMacroPass(macroRefs[k].mode,signal,macroRegimes[k]))
+         { markets[i].status="Macro trend veto: "+macroRefs[k].symbol; return; }
+      if(InpCandleMode!=RT_CANDLE_OFF && !RTCandlePass(candleWindow,InpCandleMode,signal))
+      { markets[i].status="Candle confirmation veto"; return; }
+   }
    if(signal!=0 && referenceSymbol!="" && reference!=signal)
    { markets[i].status="Reference trend veto"; return; }
    if(signal!=0 && InpUseWeeklyRSI &&
@@ -676,7 +752,7 @@ void Scan(const int i,const bool allow)
 void Panel(const double eq)
 {
    if(tester && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   string panel="RiskTrend 0.4 | DEMO ONLY\n"+
+   string panel="RiskTrend 0.5 | DEMO ONLY\n"+
      "Status: "+guard+" | Entries: "+(InpEnableEntries?"ON":"OFF")+"\n"+
      StringFormat("Equity %.2f | Day start %.2f | Peak %.2f\n",eq,dayStart,peak)+
      StringFormat("Daily DD %.2f%% / %.2f%% | Peak DD %.2f%% / %.2f%%\n",

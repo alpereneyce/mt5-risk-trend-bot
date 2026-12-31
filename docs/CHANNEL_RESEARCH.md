@@ -48,3 +48,8 @@ Panel/Journal bit maskesi: 1=kesişim, 2=MA geri kazanımı, 4=yatay kırılım/
 ## 4. Testler ve sınırlar
 
 [Taşınabilir testler](TEST_RESULTS.md) ve [geçmiş piyasa verisi deneyi](MARKET_REPLAY.md) sonuçları ayrı tutulmuştur. Sinyal kuralları, kaynak içeriklerdeki genel analiz yöntemlerinden esinlenmiştir; sonuçları kanal sahibine atfedilemez. İşlem davranışı netting/hedging broker koşulları ve MetaEditor'da doğrulanana kadar sürüm prototiptir. Gerçek hesap yasaktır.
+
+
+## v0.5 genişletmesi
+
+[Analiz araçları, kaynaklar ve yeni kurallar](PLATFORMS.md) — TradingView yardımcı göstergesi, isteğe bağlı mum/formasyon teyidi ve üç dış piyasa filtresi. Yeni kurallar kanalın özel kodu veya birebir algoritması değil, bağımsız araştırma hipotezleridir.

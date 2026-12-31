@@ -1,0 +1,114 @@
+//@version=6
+indicator("RiskTrend | Research companion", overlay=true, max_labels_count=200)
+// Independent chart indicator. NO strategy orders, webhook payloads or broker integration.
+// This is an intentionally smaller visual approximation of the MT5 rule engine.
+contextTF = input.timeframe("D", "Higher timeframe")
+fastLen = input.int(50, "Fast SMA", minval=2)
+slowLen = input.int(200, "Slow SMA", minval=3)
+rsiLen = input.int(14, "RSI period", minval=2)
+atrLen = input.int(14, "ATR period", minval=2)
+wing = input.int(2, "Pivot neighbors", minval=1, maxval=5)
+lookback = input.int(80, "Pivot age limit", minval=24, maxval=128)
+tolATR = input.float(0.25, "ATR level tolerance", minval=0.05, maxval=2)
+buyMin = input.float(52, "Buy RSI min", minval=0, maxval=100)
+buyMax = input.float(70, "Buy RSI max", minval=0, maxval=100)
+sellMin = input.float(30, "Sell RSI min", minval=0, maxval=100)
+sellMax = input.float(48, "Sell RSI max", minval=0, maxval=100)
+requireDiv = input.bool(false, "Require recent RSI divergence")
+avoidDoji = input.bool(false, "Reject doji on signal candle")
+showPanel = input.bool(true, "Show context panel")
+g = "Optional cross-market context — not universal correlations"
+symbol1 = input.symbol("TVC:DXY", "Reference 1", group=g)
+mode1 = input.string("Off", "Reference 1 relation", options=["Off","Same","Inverse"], group=g)
+symbol2 = input.symbol("CRYPTOCAP:BTC.D", "Reference 2", group=g)
+mode2 = input.string("Off", "Reference 2 relation", options=["Off","Same","Inverse"], group=g)
+symbol3 = input.symbol("CRYPTOCAP:TOTAL3", "Reference 3", group=g)
+mode3 = input.string("Off", "Reference 3 relation", options=["Off","Same","Inverse"], group=g)
+
+if timeframe.in_seconds(contextTF) <= timeframe.in_seconds() or fastLen >= slowLen or buyMin > buyMax or sellMin > sellMax or sellMax >= buyMin
+    runtime.error("Use a strictly higher context timeframe, fast < slow and disjoint RSI ranges.")
+
+// Previous higher-timeframe bar (offset + lookahead) deliberately never requests
+// the unconfirmed current HTF bar. It can lag MT5's boundary evaluation by a bar.
+contextData(string ticker) =>
+    request.security(ticker, contextTF, [close[1], ta.sma(close, fastLen)[1], ta.sma(close, slowLen)[1], time_close[1]], lookahead=barmerge.lookahead_on, ignore_invalid_symbol=true)
+regime(float px, float maFast, float maSlow, int closedAt) =>
+    bool fresh = not na(closedAt) and time >= closedAt and time - closedAt <= 2 * timeframe.in_seconds(contextTF) * 1000
+    fresh and not na(px) and not na(maFast) and not na(maSlow) ? (maFast > maSlow and px > maSlow ? 1 : maFast < maSlow and px < maSlow ? -1 : 0) : 0
+macroPass(string mode, int side, int state) =>
+    mode == "Off" or (mode == "Same" and state == side) or (mode == "Inverse" and state == -side)
+
+[ctxClose, ctxFast, ctxSlow, ctxTime] = contextData(syminfo.tickerid)
+[aClose, aFast, aSlow, aTime] = contextData(symbol1)
+[bClose, bFast, bSlow, bTime] = contextData(symbol2)
+[cClose, cFast, cSlow, cTime] = contextData(symbol3)
+ctx = regime(ctxClose, ctxFast, ctxSlow, ctxTime)
+m1 = regime(aClose, aFast, aSlow, aTime)
+m2 = regime(bClose, bFast, bSlow, bTime)
+m3 = regime(cClose, cFast, cSlow, cTime)
+maF = ta.sma(close, fastLen)
+maS = ta.sma(close, slowLen)
+r = ta.rsi(close, rsiLen)
+atr = ta.atr(atrLen)
+tol = tolATR * atr
+
+// Pivot must have been confirmed BEFORE the signal bar. No plotting backwards.
+ph = ta.pivothigh(high, wing, wing)
+pl = ta.pivotlow(low, wing, wing)
+hadH = not na(ph[1])
+hadL = not na(pl[1])
+hAge = ta.barssince(hadH) + wing + 1
+lAge = ta.barssince(hadL) + wing + 1
+h = ta.valuewhen(hadH, ph[1], 0)
+l = ta.valuewhen(hadL, pl[1], 0)
+oldH = ta.valuewhen(hadH, ph[1], 1)
+oldL = ta.valuewhen(hadL, pl[1], 1)
+hRsi = ta.valuewhen(hadH, r[wing + 1], 0)
+lRsi = ta.valuewhen(hadL, r[wing + 1], 0)
+oldHRsi = ta.valuewhen(hadH, r[wing + 1], 1)
+oldLRsi = ta.valuewhen(hadL, r[wing + 1], 1)
+res = hAge < lookback ? h : na
+sup = lAge < lookback ? l : na
+oldHAge = bar_index - ta.valuewhen(hadH, bar_index - wing - 1, 1)
+oldLAge = bar_index - ta.valuewhen(hadL, bar_index - wing - 1, 1)
+bullDiv = lAge <= 16 and oldLAge < lookback and l < oldL and lRsi >= oldLRsi + 3
+bearDiv = hAge <= 16 and oldHAge < lookback and h > oldH and hRsi <= oldHRsi - 3
+crossUp = ta.crossover(maF, maS)
+crossDown = ta.crossunder(maF, maS)
+reclaimBuy = maF > maS and maF[1] > maS[1] and close[1] <= maF[1] and close > maF + tol
+reclaimSell = maF < maS and maF[1] < maS[1] and close[1] >= maF[1] and close < maF - tol
+levelBuy = not na(res) and ((close[1] <= res + tol and close > res + tol) or (close[1] > res + tol and low[1] > res + tol and low >= res - tol and low <= res + tol and close > res + tol))
+levelSell = not na(sup) and ((close[1] >= sup - tol and close < sup - tol) or (close[1] < sup - tol and high[1] < sup - tol and high <= sup + tol and high >= sup - tol and close < sup - tol))
+doji = high <= low or math.abs(close - open) <= 0.1 * (high - low)
+buy = barstate.isconfirmed and ctx == 1 and close > maS and r >= buyMin and r <= buyMax and
+       (crossUp or reclaimBuy or levelBuy) and (not requireDiv or bullDiv) and (not avoidDoji or not doji) and
+       macroPass(mode1, 1, m1) and macroPass(mode2, 1, m2) and macroPass(mode3, 1, m3)
+sell = barstate.isconfirmed and ctx == -1 and close < maS and r >= sellMin and r <= sellMax and
+       (crossDown or reclaimSell or levelSell) and (not requireDiv or bearDiv) and (not avoidDoji or not doji) and
+       macroPass(mode1, -1, m1) and macroPass(mode2, -1, m2) and macroPass(mode3, -1, m3)
+
+plot(maF, "Fast SMA", color=color.rgb(18, 174, 170), linewidth=2)
+plot(maS, "Slow SMA", color=color.rgb(209, 147, 51), linewidth=2)
+plot(sup, "Confirmed support", color=color.new(color.teal, 25), style=plot.style_linebr)
+plot(res, "Confirmed resistance", color=color.new(color.red, 30), style=plot.style_linebr)
+plotshape(buy, "Long candidate", shape.triangleup, location.belowbar, color=color.teal, size=size.small, text="L")
+plotshape(sell, "Short candidate", shape.triangledown, location.abovebar, color=color.red, size=size.small, text="S")
+alertcondition(buy, "RiskTrend long candidate", "Research long candidate on completed chart bar. No order.")
+alertcondition(sell, "RiskTrend short candidate", "Research short candidate on completed chart bar. No order.")
+
+stateName(int state) =>
+    state == 1 ? "Rising" : state == -1 ? "Falling" : "Neutral / missing"
+stateColor(int state) =>
+    state == 1 ? color.rgb(23,116,103) : state == -1 ? color.rgb(137,54,68) : color.rgb(73,83,99)
+var table panel = table.new(position.top_right, 2, 5, border_width=1)
+if barstate.islast and showPanel
+    table.cell(panel, 0, 0, "RiskTrend | " + contextTF, text_color=color.white, bgcolor=color.rgb(24,35,52))
+    table.cell(panel, 1, 0, stateName(ctx), text_color=color.white, bgcolor=stateColor(ctx))
+    table.cell(panel, 0, 1, "RSI", text_color=color.white, bgcolor=color.rgb(24,35,52))
+    table.cell(panel, 1, 1, str.tostring(r, "#.0"), text_color=color.white, bgcolor=color.rgb(43,53,70))
+    table.cell(panel, 0, 2, symbol1 + " / " + mode1, text_color=color.white, bgcolor=color.rgb(24,35,52))
+    table.cell(panel, 1, 2, stateName(m1), text_color=color.white, bgcolor=stateColor(m1))
+    table.cell(panel, 0, 3, symbol2 + " / " + mode2, text_color=color.white, bgcolor=color.rgb(24,35,52))
+    table.cell(panel, 1, 3, stateName(m2), text_color=color.white, bgcolor=stateColor(m2))
+    table.cell(panel, 0, 4, symbol3 + " / " + mode3, text_color=color.white, bgcolor=color.rgb(24,35,52))
+    table.cell(panel, 1, 4, stateName(m3), text_color=color.white, bgcolor=stateColor(m3))

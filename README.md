@@ -4,7 +4,7 @@
 
 RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend stratejilerini sanal bakiyeyle test etmek için yazılmış özgün bir Expert Advisor (EA) prototipidir. Gerçek ve yarışma hesaplarında açılmayı reddeder; varsayılan olarak yeni emir göndermez. Bu yazılım bir yatırım önerisi veya kâr garantisi değildir.
 
-> **Sürüm: 0.4 / eğitim amaçlı prototip.** Taşınabilir matematik ve sentetik EA senaryo testleri geçti; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
+> **Sürüm: 0.5 / eğitim amaçlı prototip.** Yeni analiz araçları ve isteğe bağlı filtreler eklendi; taşınabilir testler için GitHub Actions sonucuna bakın; MetaEditor derlemesi, MT5 backtest ve demo sunucu doğrulaması henüz yapılmadı. Bu kontroller olmadan güvenilir çalışan bir EA olduğu varsayılmamalı.
 
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
@@ -13,6 +13,8 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [Özellikler](#özellikler)
 - [Strateji ve karar akışı](#strateji-ve-karar-akışı)
 - [Kanal araştırması ve yöntemler](docs/CHANNEL_RESEARCH.md)
+- [Analiz programları ve genişletilmiş araştırma (v0.5)](docs/PLATFORMS.md)
+- [TradingView göstergesi ve kurulum](TradingView/README.md)
 - [Geçmiş piyasa verisi deneyi](docs/MARKET_REPLAY.md)
 - [Risk yönetimi](#risk-yönetimi)
 - [Telefonla kurulum](#telefonla-kurulum)
@@ -150,12 +152,16 @@ VPS'in sürekli açık ve bağlantıda kalması, MT5'in çalışır durumda ve i
 | `InpGoldenCross` / `InpMAPullback` | true / true | MA kesişimi ve geri dönüş |
 | `InpLevelBreakRetest` / `InpTrendlineBreak` | true / true | Yatay seviye ve eğimli çizgi kırılımı |
 | `InpDoublePattern` / `InpCupHandle` | true / false | İkili dip/tepe, deneysel çanak-kulp |
+| `InpHeadShoulders` / `InpTriangles` | false / false | OBO/TOBO ve simetrik üçgen kırılımı (isteğe bağlı) |
+| `InpCandleMode` | `RT_CANDLE_OFF` | Doji engeli, yönlü mum veya üç yöntem teyidi |
 | `InpRSIDivergence` / `InpRequireDivergence` | true / false | Uyumsuzluk tespiti ve zorunluluk tercihi |
 | `InpMinRSIDifference` / `InpDivergenceMaxAge` | 3 / 16 | En az RSI puan farkı ve pivot yaşı (mum) |
 | `InpMinConfirmations` | 1 | Taze tetikleyici + aile puanı (1–3); D1 ve RSI ayrıca zorunlu |
 | `InpUseWeeklyRSI` | false | İsteğe bağlı kapalı haftalık RSI guard |
 | `InpWeeklyBuyFloor` / `InpWeeklySellCeiling` | 37 / 63 | Aktif haftalık filtrenin alış alt / satış üst eşiği |
 | `InpReferenceSymbol` | boş | İsteğe bağlı broker referans sembolü; ör. yalnız altcoin grubu için BTC |
+| `InpMacroSymbol1` / `2` / `3` | boş | Broker'daki isteğe bağlı üç dış piyasa sembolü |
+| `InpMacroMode1` / `2` / `3` | `RT_MACRO_OFF` | Kapalı, aynı yön veya ters yön; veri yoksa giriş engellenir |
 | `InpStructureStop` | true | Geçerli pivotun arkasında başlangıç stopu; yoksa giriş yok |
 | `InpStructureBufferATR` / `InpMaximumStopATR` | 0,25 / 4 | Pivot tamponu ve maksimum başlangıç stopu |
 
@@ -170,9 +176,10 @@ bash tests/run.sh
 ```
 
 - C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.040 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
-- `TechnicalMath.mqh` üzerinde 36 ek assertion: pivot, retest, trend çizgisi, ikili formasyon, RSI uyumsuzluğu ve çanak-kulp.
+- v0.4 `TechnicalMath.mqh` temelinde 36 assertion: pivot, retest, trend çizgisi, ikili formasyon, RSI uyumsuzluğu ve çanak-kulp.
 - Python ile 29 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
-- 67 sentetik işlem senaryosu ve 267 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- v0.4'teki 67 sentetik işlem senaryosu ve 267 assertion temel alınır; v0.5'te dış piyasa ve mum filtreleri için yeni senaryolar eklenmiştir: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- `extended_math_test.cpp`: OBO/TOBO, üçgen, mum ve dış piyasa filtreleri.
 - [Sürüm 0.4 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
 - [ETH/USD H4 ve BTC/USD H1 gerçek geçmiş mumlarıyla sınırlı çevrimdışı karşılaştırma](docs/MARKET_REPLAY.md). Bu yalnızca sinyal ve sabit SL/TP deneyi; MT5 backtest değildir.
 - Bunlar MQL5 derleme testi veya broker doğrulaması değildir.
@@ -189,6 +196,7 @@ MQL5/Experts/RiskTrend/
   RiskTrend.mq5       Ana Expert Advisor
   RiskMath.mqh        Paylaşılan risk ve eski EMA fonksiyonları
   TechnicalMath.mqh   Özgün teknik analiz fonksiyonları
+  CandleMath.mqh      Mum ve dış piyasa teyidi
 docs/
   images/             Özgün açıklayıcı PNG şemaları
   diagrams/           Şemaların Graphviz kaynakları
@@ -196,9 +204,14 @@ docs/
   MARKET_REPLAY.md    Gerçek OHLC karşılaştırmasının raporu
   TEST_PLAN.md        Derleme, backtest ve demo kabul listesi
   TEST_RESULTS.md     Gerçekleştirilen yerel test sonuçları
+TradingView/
+  RiskTrend_Analysis.pine  Pine v6 grafik yardımcısı
+  watchlist_example.txt    Araştırma izleme listesi
+  README.md               Kurulum ve kapsam
 tests/
   risk_math_test.cpp  Ortak fonksiyonların birim testleri
   technical_math_test.cpp Teknik kuralların birim testleri
+  extended_math_test.cpp Yeni formasyon ve mum testleri
   source_checks.py    Yapısal kaynak doğrulamaları
   ea_scenarios.cpp    Ana EA için sentetik senaryolar
   mock_mt5.hpp        Sınırlı, deterministik MT5 test doubles
