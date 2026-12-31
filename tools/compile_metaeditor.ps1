@@ -14,6 +14,10 @@ $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("risktrend-compile-" + [Gu
 New-Item -ItemType Directory -Path $stage | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
+foreach ($name in @("RiskTrend.ex5", "compile.log")) {
+    $old = Join-Path $OutputDirectory $name
+    if (Test-Path $old) { Remove-Item -LiteralPath $old -Force }
+}
 try {
     Copy-Item (Join-Path $src "*.mq5") $stage
     Copy-Item (Join-Path $src "*.mqh") $stage
@@ -40,6 +44,7 @@ try {
         throw "Compilation log did not report 0 errors and 0 warnings."
     }
     Get-Item $Editor | Select-Object -ExpandProperty VersionInfo | Select-Object FileVersion,ProductVersion
+    Copy-Item $binary (Join-Path $OutputDirectory "RiskTrend.ex5") -Force
     Write-Output "PASS: genuine MetaEditor compilation, fresh executable, 0 errors and 0 warnings."
     # A successful compile alone does not verify Strategy Tester or live/demo execution.
 } finally {

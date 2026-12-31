@@ -14,7 +14,7 @@ Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamala
 ./tools/compile_metaeditor.ps1 -Editor "C:\Program Files\MetaTrader 5\metaeditor64.exe" -Mql5Directory "C:\...\MQL5"
 ```
 
-`Mql5Directory` gerçek veri klasörüdür; `Include\Trade\Trade.mqh` mevcut olmalı. Araç yalnızca geçici kaynak kopyasını derler, fresh EX5 + 0 error/0 warning logu ister; hesap açmaz, EA çalıştırmaz. GitHub'da deneysel Windows iş akışı (`Native MetaEditor compile (experimental)`) resmî imzalı yükleyiciyle tek kullanımlık runner'da derlemeyi denemek için eklenmiştir; kurulumu ve derlemeyi başarısız olduğunda başarılı gibi göstermez. Çalıştırma sonucu Actions'tan kontrol edilir.
+`Mql5Directory` gerçek veri klasörüdür; `Include\Trade\Trade.mqh` mevcut olmalı. Araç yalnızca geçici kaynak kopyasını derler, fresh EX5 + 0 error/0 warning logu ister; hesap açmaz, EA çalıştırmaz. Başarılı sonuçta log ve EX5, `metaeditor-build` CI artifact'ına konur (EX5 kaynak deposuna eklenmez). GitHub'da deneysel Windows iş akışı (`Native MetaEditor compile (experimental)`) resmî imzalı yükleyiciyle tek kullanımlık runner'da derlemeyi denemek için eklenmiştir; kurulumu ve derlemeyi başarısız olduğunda başarılı gibi göstermez. Çalıştırma sonucu Actions'tan kontrol edilir.
 
 ## B. Strategy Tester ve demo forward
 
@@ -38,4 +38,5 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 ### Windows CI deneme kaydı
 
 - [İlk deneme](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015160834): imzalı yükleyici çalıştı; standart `Include/Trade/Trade.mqh` oluşmadı, derleme adımı çalışmadı. Başarılı derleme değildir.
-- Sonraki denemede platformun yerel veri klasörü ilk açılışta hazırlanır; geçerli derleme çıktısını ayrı GitHub Actions sonucundan doğrulayın.
+- [İkinci deneme](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53015413733): standart kütüphane hazır, MetaEditor 0 hata / 4 uyarıyla EX5 üretti; sıfır uyarı kapısı geçilmedi.
+- Uyarılar düzeltildi: derleyici metadata sürümü `1.060` (proje v0.6), saf risk fonksiyonundaki gölgeleyen iki yerel parametre adı, açık sıfır başlatılmış mum penceresi. Hesaplama ve risk ayarları değişmedi. Yeni derleme sonucunu Actions'ta doğrulayın.

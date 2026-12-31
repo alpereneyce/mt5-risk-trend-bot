@@ -59,10 +59,12 @@ jobs:
       - name: Compile only (no terminal trading or broker credentials)
         shell: pwsh
         run: ./tools/compile_metaeditor.ps1 -Editor $env:MT5_EDITOR -Mql5Directory $env:MT5_MQL5
-      - name: Retain compilation log
+      - name: Retain compilation log and verified EX5
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: metaeditor-compile-log
-          path: native-compile-output/compile.log
+          name: metaeditor-build
+          path: |
+            native-compile-output/compile.log
+            native-compile-output/RiskTrend.ex5
           if-no-files-found: ignore

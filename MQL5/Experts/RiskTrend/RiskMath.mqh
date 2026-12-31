@@ -6,14 +6,14 @@ double RTMax(const double a,const double b) { return a>b?a:b; }
 
 double RTLossBudget(const double equity,const double riskPct,
                     const double portfolioPct,const double existingRisk,
-                    const double dayStart,const double dayPct,
-                    const double peak,const double drawdownPct)
+                    const double dayBaseline,const double dayPct,
+                    const double peakBaseline,const double drawdownPct)
 {
-   if(equity<=0 || dayStart<=0 || peak<=0 || existingRisk<0) return 0;
+   if(equity<=0 || dayBaseline<=0 || peakBaseline<=0 || existingRisk<0) return 0;
    double amount=equity*riskPct/100.0;
    amount=RTMin(amount,equity*portfolioPct/100.0-existingRisk);
-   amount=RTMin(amount,equity-dayStart*(1.0-dayPct/100.0)-existingRisk);
-   amount=RTMin(amount,equity-peak*(1.0-drawdownPct/100.0)-existingRisk);
+   amount=RTMin(amount,equity-dayBaseline*(1.0-dayPct/100.0)-existingRisk);
+   amount=RTMin(amount,equity-peakBaseline*(1.0-drawdownPct/100.0)-existingRisk);
    return RTMax(0.0,amount);
 }
 

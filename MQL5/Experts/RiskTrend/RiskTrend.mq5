@@ -1,5 +1,5 @@
 // RiskTrend v0.6 — DEMO + Strategy Tester only. Educational prototype.
-#property version "0.60"
+#property version "1.060" // Compiler metadata; project release remains v0.6
 #property strict
 #property description "Multi-symbol demo trend-following EA. No real account trading."
 #include <Trade/Trade.mqh>
@@ -670,12 +670,7 @@ void ScanTechnical(const int i,const datetime bar,const bool allow)
          !Buffer(markets[i].rsi,shift,w.bars[k].rsi) || w.bars[k].rsi<0 || w.bars[k].rsi>100)
       { markets[i].status="Technical candles not ready"; return; }
    }
-   RTFiveCandles candleWindow;
-   for(int k=0;k<5;k++)
-   {
-      candleWindow.b[k].open=0; candleWindow.b[k].high=0;
-      candleWindow.b[k].low=0; candleWindow.b[k].close=0;
-   }
+   RTFiveCandles candleWindow={};
    if(InpCandleMode!=RT_CANDLE_OFF)
    {
       for(int k=0;k<5;k++)

@@ -185,9 +185,11 @@ bash tests/run.sh
 
 - C++ ile MQL5 EA'nın da dahil ettiği `RiskMath.mqh` dosyasındaki gerçek saf matematik fonksiyonları test edilir. 2.040 assertion: lot adımları, minimum lot, işlem/portföy/günlük/zirve bütçesi, limit eşikleri ve trend sinyalleri.
 - v0.4 `TechnicalMath.mqh` temelinde 36 assertion: pivot, retest, trend çizgisi, ikili formasyon, RSI uyumsuzluğu ve çanak-kulp.
-- Python ile 29 yapısal kaynak kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
-- v0.4'teki 67 sentetik işlem senaryosu ve 267 assertion temel alınır; v0.5'te dış piyasa ve mum filtreleri için yeni senaryolar eklenmiştir: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
-- `extended_math_test.cpp`: OBO/TOBO, üçgen, mum ve dış piyasa filtreleri.
+- Python ile 33 MQL5 yapısal kaynak kontrolü ve 7 Pine yapısal kontrolü: demo kilidi, varsayılan emir izni, SL/TP, hesap bazlı risk, tek örnek kilidi, günlük/zirve saklama ve sunucu yanıtı gibi kontroller.
+- 76 sentetik işlem senaryosu ve 296 assertion: ana EA kodunun hafif C++ sözdizimi adaptasyonu ile deterministik mock MT5 API üzerinde çalıştırılması. Gerçek terminal, piyasa verisi veya performans testi değildir.
+- `extended_math_test.cpp`: 28 ek OBO/TOBO, üçgen, mum ve dış piyasa kontrolü.
+- `research_replay_test.cpp`: 30 replay model kontrolü; `walk_forward_test.py`: 10 veri ve kronolojik aday seçimi testi.
+- [Windows native derleme denemeleri ve platform kabul listesi](docs/NATIVE_VALIDATION.md).
 - [Sürüm 0.4 test raporu ve düzeltilen hatalar](docs/TEST_RESULTS.md).
 - [ETH/USD H4 ve BTC/USD H1 gerçek geçmiş mumlarıyla sınırlı çevrimdışı karşılaştırma](docs/MARKET_REPLAY.md). Bu yalnızca sinyal ve sabit SL/TP deneyi; MT5 backtest değildir.
 - Bunlar MQL5 derleme testi veya broker doğrulaması değildir.
@@ -209,7 +211,10 @@ docs/
   images/             Özgün açıklayıcı PNG şemaları
   diagrams/           Şemaların Graphviz kaynakları
   CHANNEL_RESEARCH.md Kanal kaynakları ve algoritma eşlemesi
-  MARKET_REPLAY.md    Gerçek OHLC karşılaştırmasının raporu
+  MARKET_REPLAY.md    v0.4 OHLC karşılaştırması
+  RESEARCH_V06.md     Çok yıllı ileri test ve aday araştırması
+  NATIVE_VALIDATION.md Gerçek platform doğrulama adımları
+  research-v06/       CSV sonuçları ve veri manifestosu
   TEST_PLAN.md        Derleme, backtest ve demo kabul listesi
   TEST_RESULTS.md     Gerçekleştirilen yerel test sonuçları
 TradingView/
@@ -226,9 +231,14 @@ tests/
   translate_ea.py     MQL5 → C++ sınırlı sözdizimi adaptörü
   run.sh              Test komutu
 tools/
-  market_replay.cpp   Çevrimdışı OHLC karşılaştırması
+  market_replay.cpp   Eski çevrimdışı OHLC karşılaştırması
+  download_history.py Kamuya açık spot mum indirici
+  research_replay.cpp Yeni aday ve maliyet karşılaştırması
+  walk_forward.py     Önceki yıl ile seçim / sonraki yıl kontrolü
+  compile_metaeditor.ps1 Kurulu native MetaEditor ile gerçek derleme
 .github/workflows/
   checks.yml          Taşınabilir test otomasyonu
+  native-metaeditor.yml Deneysel Windows native derleme
 ```
 
 ## Sınırlamalar ve sonraki adımlar

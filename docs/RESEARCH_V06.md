@@ -56,6 +56,14 @@ R = ilk stop fiyat uzaklığına bölen net fiyat sonucu; **R toplamı dolar, y�
 
 Düşük maliyet (%0,05/yön) karşılaştırması: teknik temel 188 işlem ve -35,753 R; eski EMA 373 işlem ve +13,730 R. Stres maliyetinde eski EMA da toplam negatif. Temel modelin stres PF'si 0,687 (97,970 / 142,667 R); en kötü gerçekleşmiş sembol-yıl düşüşü 14,229 R. Eski EMA stres PF'si 0,969 (250,892 / 259,000 R). Bu sonuçlar adayların üstünlüğü veya güvenilir kârlılık göstermez.
 
+Seçim yılı başına 11 teknik adayın tamamı en az bir sembolde net R > 0 şartını sağlayamadı. Aşağıdaki sütunlar örtüşür; aynı aday birden fazla koşuldan elenebilir.
+
+| Seçim yılı | Yetersiz işlem sayısı | En az bir sembolde net R ≤ 0 | En az bir sembolde düşüş > 12R |
+|---|---:|---:|---:|
+| 2023 | 3/11 | 11/11 | 0/11 |
+| 2024 | 3/11 | 11/11 | 5/11 |
+| 2025 | 3/11 | 11/11 | 8/11 |
+
 **Karar:** üç seçim döneminde de hiçbir aday ölçütleri geçmedi. Geçmeyen adaydan otomatik olarak yeni EA ayarı üretilmez. Mevcut risk limitleri ve varsayılan `InpEnableEntries=false` korunur; gerçek hesap engeli değişmez. İleri test sonuçlarına bakılarak yeniden eşik ayarlanmadı. Optimizasyon çalışması tamamlandı, fakat güvenilir aday bulunmadı. Yeni filtre veya farklı strateji ancak yeni, bağımsız veri ve ayrı araştırmayla değerlendirilmelidir.
 
 ## 5. Yeniden üretim
