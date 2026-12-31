@@ -1,0 +1,13 @@
+name: Portable risk math checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test shared risk functions and structural safeguards
+        run: bash tests/run.sh

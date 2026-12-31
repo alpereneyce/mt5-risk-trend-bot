@@ -1,0 +1,26 @@
+"""Structural checks only — not a substitute for MetaEditor or broker tests."""
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1]
+source = (root / "MQL5/Experts/RiskTrend/RiskTrend.mq5").read_text()
+checks = {
+    "default entries disabled": r"InpEnableEntries\s*=\s*false",
+    "demo account guard": r"ACCOUNT_TRADE_MODE\)\s*==\s*ACCOUNT_TRADE_MODE_DEMO",
+    "real-account initialization refusal": r"if\(!DemoAllowed\(\)\).*?return INIT_FAILED",
+    "entry permission checked": r"if\(!InpEnableEntries\s*\|\|\s*!TradeAllowed\(\)",
+    "stop attached to buy": r"trade\.Buy\(volume,s,entry,sl,tp,",
+    "stop attached to sell": r"trade\.Sell\(volume,s,entry,sl,tp,",
+    "loss estimate in account currency": r"OrderCalcProfit\(type,s,volume,worst,sl,actual\)",
+    "margin checked": r"OrderCalcMargin\(type,s,volume,worst,margin\)",
+    "singleton lock": r"GlobalVariableSetOnCondition\(lockName,1,0\)",
+    "peak lock persistence": r'SetState\("peaklock",1\)',
+    "day lock persistence": r'SetState\("daylock",dailyLocked\)',
+    "bars use closed candle": r"iClose\(s,InpTF,1\)",
+    "server return code checked": r"trade\.ResultRetcode\(\)",
+    "position ticket for modifications": r"trade\.PositionModify\(ticket,candidate,tp\)",
+    "pending order guard": r"if\(OrdersTotal\(\)>0\)",
+}
+for name, pattern in checks.items():
+    assert re.search(pattern, source, re.DOTALL), name
+print(f"PASS: {len(checks)} structural source checks (not MQL5 compilation).")

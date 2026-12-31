@@ -1,0 +1,10 @@
+*.ex5
+*.log
+*.set
+*.hst
+*.fxt
+*.dat
+*.env
+.env.*
+__pycache__/
+.DS_Store

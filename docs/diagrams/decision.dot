@@ -1,0 +1,17 @@
+digraph G {
+ graph [bgcolor="#101827",pad="0.35",rankdir=TB,nodesep=.25,ranksep=.35,fontname="DejaVu Sans",labelloc=t,fontcolor="#F1F5F9",fontsize=22,label="Bir sinyal nasıl emre dönüşür?"];
+ node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=13,color="#334155",fontcolor="#F1F5F9",fillcolor="#1E293B",margin=".18,.12"];
+ edge [fontname="DejaVu Sans",fontsize=11,color="#64748B",fontcolor="#CBD5E1",arrowsize=.72];
+ a[label="Yeni mum • önceki iki kapanmış mum"];
+ b[label="EMA kesişimi + EMA 200 trendi + RSI"];
+ c[label="DEMO / Tester ve işlem izni?",shape=box,fillcolor="#203B52",color="#60A5FA"];
+ d[label="Günlük / zirve kayıp kilidi aktif mi?",shape=box,fillcolor="#392C4A",color="#C084FC"];
+ e[label="Spread, pozisyon, SL/TP,\nlot ve marjin uygun mu?",shape=box,fillcolor="#392C4A",color="#C084FC"];
+ f[label="Emri gönder • SL ve TP ile",fillcolor="#18392E",color="#34D399"];
+ g[label="Sunucu yanıtını kontrol et\nAçık pozisyonu takip et",fillcolor="#18392E",color="#34D399"];
+ stop[label="EMİR YOK\nİzle ve bir sonraki mumu bekle",fillcolor="#462934",color="#FB7185"];
+ a->b [weight=8];b->c[label="Sinyal var"]; b->stop[label="Sinyal yok"];
+ c->d[label="Evet",weight=8];c->stop[label="Hayır"];
+ d->stop[label="Kilit var"]; d->e[label="Kilit yok",weight=8];
+ e->f[label="Evet",weight=8]; e->stop[label="Hayır"];f->g;
+}

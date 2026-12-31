@@ -1,0 +1,15 @@
+digraph G {
+ graph [bgcolor="#101827",pad="0.35",rankdir=TB,nodesep=.25,ranksep=.34,fontname="DejaVu Sans",fontcolor="#F1F5F9",fontsize=22,labelloc=t,label="Risk bütçesi | Örnek demo hesap"];
+ node [shape=box,style="filled,rounded",fontname="DejaVu Sans",fontsize=14,fontcolor="#F1F5F9",color="#334155",fillcolor="#1E293B",margin=".20,.14"];
+ edge [color="#64748B",arrowsize=.7,fontname="DejaVu Sans",fontcolor="#CBD5E1"];
+ equity[label="1.000 USD özkaynak / gün başı / zirve\nAçık pozisyon riski: 0 USD",fillcolor="#203B52",color="#60A5FA"];
+ a[label="İşlem başına %0,5\n5 USD"];
+ b[label="Portföy %1,5\n15 USD"];
+ c[label="Günlük %2\n20 USD"];
+ d[label="Zirveden %8\n80 USD"];
+ low[label="En küçük kalan bütçe\n5 USD",fillcolor="#392C4A",color="#C084FC",fontsize=17];
+ volume[label="Stop mesafesi, broker kontratı,\nmasraf tamponu → lot aşağı yuvarlanır"];
+ check[label="Minimum lot bütçeden büyükse\nişlem açılmaz",fillcolor="#462934",color="#FB7185"];
+ equity->a;equity->b;equity->c;equity->d;{rank=same;a;b;c;d}
+ a->low;b->low;c->low;d->low;low->volume;volume->check;
+}
