@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       test_from:
-        description: "Start date yyyy.MM.dd (full test default)"
+        description: "Start date yyyy.MM.dd (full audit default; verified subset 2025.05.28)"
         type: string
         default: "2025.01.01"
       test_to:

@@ -42,7 +42,7 @@ Kontrollü [Windows deneyinde 53115332495](https://github.com/alpereneyce/mt5-ri
 - Rapor dosyasının varlığı yetmez. Terminal doğal çıkış 0, doğru EA/sembol/dönem, giriş izni, pozitif bar/tick, işlem sayısı alanı, en az %99 history quality (bu depo için konservatif kabul eşiği), gerçek tick model kanıtı, üretilmiş tick'e geri dönüş işareti olmaması ve tam okunabilir taze log gerekir. Veri kalitesi eşiği kârlılık garantisi veya her tick'in gerçek olduğunun ispatı değildir. İngilizce HTML rapor formatı beklenir; tanınmayan format engellenir.
 - Artifact yalnızca güvenli JSON ölçümlerini, ayrı derleme artifact'ı ise EX5/log'u içerir; hesap numarası, sunucu, parolalar, ham terminal günlükleri ve yerel rapor paylaşılmaz. Rapor hash'i ve doğrulama alanları rapor oluşursa kaydedilir. Ham rapor sadece yerelde saklanır.
 
-## 3. Telefonda GitHub üzerinden ücretsiz demo denemesi (henüz doğrulanmadı)
+## 3. Telefonda GitHub üzerinden ücretsiz demo denemesi
 
 GitHub deposu herkese açık; standart Windows host runner kullanılır. MetaTrader 5 ve MetaEditor ücretsiz kullanılabilen ancak kapalı kaynak araçlardır; otomasyon PowerShell ve Python standart kitaplığıyla yapılır, ücretli VPS veya veri hizmeti satın alınmadı.
 
@@ -54,7 +54,7 @@ Yetkili, ayrı bir **demo** hesabın ve salt okunur investor parolan varsa, GitH
 - `MT5_DEMO_SERVER` (brokerın tam server adı)
 - `MT5_DEMO_INVESTOR_PASSWORD` (yalnızca demo investor/read-only parola, normal işlem parolası değil)
 
-Actions → **Native broker Strategy Tester (explicit verification)** → Run workflow → main → `use_demo_secrets=true`. Bu sağlama yolu yalnızca doğrudan manuel main koşusunda etkin, push/PR'de kapalı. Geçici INI finally ile silinir; kimlik bilgileri artifact'a konmaz. Yetkili demo bilgilerinin sağlanması ve gerçek broker erişimi şu an yapılmadı. Bazı brokerlar investor erişimiyle geçmiş/tick indirmeyi desteklemeyebilir; böyle bir durumda test yeşil olmayacaktır.
+Actions → **Native broker Strategy Tester (explicit verification)** → Run workflow → main → `use_demo_secrets=true`. Bu sağlama yolu yalnızca doğrudan manuel main koşusunda etkin, push/PR'de kapalı. Geçici INI finally ile silinir; kimlik bilgileri artifact'a konmaz. Yetkili demo bilgilerinin sağlanması ve gerçek broker erişimi 1 Ocak 2027’de doğrulandı (bkz. bölüm 5). Bazı brokerlar investor erişimiyle geçmiş/tick indirmeyi desteklemeyebilir; böyle bir durumda test yeşil olmayacaktır.
 
 Alternatif ücretsiz yöntem: ayrı bir portable Windows MT5 kurulumunda operatörün önceden giriş yaptığı demo (başka MT5 süreci kapalı, grafik işlemleri kapalı). Ayrıntılar [native doğrulama](NATIVE_VALIDATION.md).
 
@@ -91,3 +91,50 @@ Yeni günlük okuyucusu her taze dosyada 64 MiB sınırına kadar tüm yeni sat�
 - `model_confirmed=true`, ancak `generated_tick_fallback_seen=true`, 4 geri dönüş bildirimi (farklı günlüklerde aynı olay tekrar edilmiş olabilir; 4 ayrı dakika veya 4 ayrı dönem demek değildir). MetaTrader gerçek tick modunda bazı dakikalarda üretilmiş tick kullanmıştır. Bu sebeple katı veri kabul kapısı **başarısız**: `report_exists=true, report_verified=false, status=report_created_unverified`.
 - Bağlantı ve geçmiş yükleme engeli çözüldü. Gerçek rapor üretimi ve gerçek tick modelinin kullanımı kanıtlandı; tüm dönem için kabul edilen tamamen gerçek tick kapsamı henüz kanıtlanmadı. Sonraki aşama geri dönüşün tarih/aralık kapsamını hesap bilgileri olmadan ölçmek, uygun ayrı bir veri dönemi veya veri kaynağıyla karşılaştırmak; mevcut 2025–2026 koşusunu başarı diye yeniden etiketlememek.
 - [Son portable kontroller](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53130462509) ve [son MetaEditor/PowerShell kontrolleri](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53130462435) başarılı. EA'nın işlem/risk kuralları değiştirilmedi, gerçek hesap/gerçek para kullanılmadı.
+
+
+## 6. Kök neden: 27 Mayıs 2025 EURUSD tick geçmişindeki boşluk
+
+[Manuel main koşusu 53131612305](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131612305), [güvenli status.json](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131612305/artifacts/18397064927), kaynak commit `386c14a48a06f9a54968128528394778a852140a`:
+
+| Ölçüm | Gözlem |
+|---|---:|
+| Tam test aralığı | 2025.01.01–2026.12.30 |
+| Günlüklerin tamamı tarandı | 40.917 satır / 10.383.074 bayt |
+| Ham bildirim sayısı / sınıflandırılamayan | 4 / 0 |
+| Benzersiz aralık bildirimi | 599 / 740.065 dakika barında gerçek tick yok |
+| Benzersiz gün bildirimi | 2025.05.27: 599 / 1.394 dakika barında gerçek tick yok |
+| Terminal çıkış kodu | 0 |
+| HTML raporu | Oluştu; 3.096 bar, 72.758.621 tick, 55 sanal işlem |
+| History quality | %99 |
+| Katı veri doğrulaması | **Başarısız** — `report_created_real_tick_fallback_detected` |
+
+Dört satır, iki benzersiz bildirime tekilleştirildi: tüm dönem özeti ile aynı 599 dakikanın tek günlük özeti. Bunlar toplanmaz. Brokerın sağladığı EURUSD geçmişinde bu dakikalarda gerçek tick yoktur; nedeni (brokerın saklama/aktarım altyapısı vb.) terminal kayıtlarından daha ileri düzeyde kanıtlanamaz. Bu, MetaEditor veya EA derleme hatası değildir. 599/740.065 yaklaşık %0,081 dakika barıdır; tüm ticklerin gerçek olma oranı değildir.
+
+Tanı aracı sadece izinli tarih ve sayısal alanları çıkarır; günlük, hesap ve sunucu adlarını paylaşmaz. Yeni tarih girdileri özgün dönem içinde, en az 90 gün ve kesin formatla sınırlıdır. Tam dönem varsayılanı ve sıfır fallback kabul şartı değişmedi. Tarih aralığı daraltılan test `diagnostic_subset` olarak açıkça belirtilir. Tam dönemin raporu hiçbir zaman başarılı diye yeniden etiketlenmez.
+
+[MetaEditor / PowerShell](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131384028) ve [portable risk kontrolleri](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131384045) başarılı.
+
+
+### Eksik gün dışarıda: ilk katı gerçek tick doğrulaması başarılı
+
+Tarih aralığı performans sonucuna bakılmadan, kanıtlanan eksik gün sonrasındaki en uzun kesintisiz aralık olarak seçildi: 2025.05.28–2026.12.30. [Manuel main koşusu 53131911880 — başarılı](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131911880), [güvenli status artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131911880/artifacts/18398302175). Aynı kaynak commit `386c14a48a06f9a54968128528394778a852140a`, aynı EA stratejisi, risk varsayılanları, model=4, EURUSD/H4 ve 10.000 sanal USD.
+
+| Ölçüm | Sonuç |
+|---|---:|
+| HTML raporu var / eşleşti / doğrulandı | Evet / Evet / Evet |
+| Terminal çıkış kodu / süre | 0 / 28,85 sn |
+| History quality | %100 |
+| H4 bar | 2.472 |
+| Tick | 63.654.341 |
+| Simüle işlem | 48 |
+| Tam taranan günlük | 38.933 satır / 9.868.416 bayt |
+| Eksik günlük / geri dönüş bildirimi | 0 / 0 |
+| Gerçek tick modeli / tester başlangıç-bitiş | Doğrulandı |
+| Katı kabul / GitHub Actions | **Başarılı** |
+
+Rapor SHA-256: `2fb683f7f9b96bf41873b76aab07d6fe4aae0aa072005db1e34b5467dccfb257`. Tüm hazırlık denetimleri true; canlı işlem izni 0; D1 örneği 261 bar, H4 örnekleri 36/37, tick örnekleri 44/152 (hazırlık örnekleri orijinal pencereye aittir). D1 cache senkronizasyon işareti o anda 0 olsa da tarihli D1 örneği ve diğer zorunlu kontroller geçti. Testin kendi gerçek tick kanıtı eksiksiz. Sonuç `verified_report_manual_performance_review_required`, `report_verified=true`, `scope=diagnostic_subset`.
+
+**Telefonda doğrulanmış pencereyi tekrar çalıştırmak:** Actions → Native broker Strategy Tester (explicit verification) → Run workflow → main → `use_demo_secrets=true` → `test_from=2025.05.28` → `test_to=2026.12.30` → Run workflow. Tam dönem veri denetimi için 2025.01.01 başlangıcı varsayılan olarak korunur; eksik veri broker tarafından tamamlanmadıkça bu deneme yine kırmızı olabilir. Yeni e-postalar eski başarısız çalışmaların bildirimleri de olabilir. Workflow yalnız manuel tetiklenir; otomatik push testleri bağımsızdır. Hata bildirimleri devre dışı bırakılmadı.
+
+Başarılı sonuç yalnız bu EURUSD/H4 tarih aralığının teknik/rapor doğrulamasıdır. 2025.01.01–2026.12.30 tam dönem kabulü, kâr/zarar ve risk performansı incelemesi, demo forward, diğer piyasalar ve Pine Editor doğrulaması ayrı kalır. Gerçek hesap/para ve canlı demo emirleri kullanılmadı, risk limitleri değişmedi, ücretli hizmet satın alınmadı.
