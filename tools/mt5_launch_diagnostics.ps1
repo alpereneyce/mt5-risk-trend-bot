@@ -41,7 +41,7 @@ function Get-Mt5LogFiles([string]$Root) {
 function Get-Mt5FallbackEvent([string]$Line) {
     $date='[0-9]{4}\.[0-9]{2}\.[0-9]{2}'
     $time='[0-9]{2}:[0-9]{2}(?::[0-9]{2})?'
-    $prefix='(?i)\b(?<symbol>EURUSD|GBPUSD|XAUUSD|BTCUSD|US500|XTIUSD|USOIL|SP500|USTEC)\s*:\s*'
+    $prefix='(?i)\b(?<symbol>EURUSD|GBPUSD|XAUUSD|BTCUSD|US500|XTIUSD|USOIL|SP500|USTEC|ETHUSD|BTCUSDT|BTCUSDm|WTI|XBRUSD)\s*:\s*'
     $interval=[regex]::Match($Line,$prefix+"(?<from>$date) $time\s*-\s*(?<to>$date) $time\s+real ticks (?<kind>absent|discarded) for (?<count>[0-9]{1,9}) minutes? (?:of|out of) (?<total>[0-9]{1,9}) total minute bars")
     if ($interval.Success) {
         $count=[long]$interval.Groups["count"].Value;$total=[long]$interval.Groups["total"].Value

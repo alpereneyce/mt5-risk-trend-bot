@@ -13,7 +13,7 @@ on:
       single_symbol:
         description: "Exact broker symbol for single-market run"
         type: choice
-        options: [EURUSD, GBPUSD, XAUUSD, BTCUSD, US500, XTIUSD, USOIL, SP500, USTEC]
+        options: [EURUSD, GBPUSD, XAUUSD, BTCUSD, US500, XTIUSD, USOIL, SP500, USTEC, ETHUSD, BTCUSDT, BTCUSDm, WTI, XBRUSD]
         default: EURUSD
       observe_demo:
         description: "Also run a 110-second read-only EURUSD demo EA monitor (no orders)"
@@ -59,6 +59,8 @@ jobs:
       - name: Diagnose terminal startup and selected demo market data readiness
         shell: pwsh
         env:
+          MT5_TEST_FROM: ${{ inputs.test_from }}
+          MT5_TEST_TO: ${{ inputs.test_to }}
           MT5_TEST_SYMBOL: ${{ matrix.symbol }}
           MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
           MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
@@ -66,7 +68,7 @@ jobs:
         run: |
           Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
           $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
-          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -Symbol $env:MT5_TEST_SYMBOL
+          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -Symbol $env:MT5_TEST_SYMBOL -TestFrom $env:MT5_TEST_FROM -TestTo $env:MT5_TEST_TO
       - name: Run real tick Strategy Tester (must produce matching report)
         shell: pwsh
         env:

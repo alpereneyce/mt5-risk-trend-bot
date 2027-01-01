@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Terminal,
     [Parameter(Mandatory=$true)][string]$Expert,
-    [ValidateSet("EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC",IgnoreCase=$false)][string]$Symbol="EURUSD",
+    [ValidateSet("EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC","ETHUSD","BTCUSDT","BTCUSDm","WTI","XBRUSD",IgnoreCase=$false)][string]$Symbol="EURUSD",
     [string]$TestFrom="2025.01.01",
     [string]$TestTo="2026.12.30",
     [ValidateRange(30,3600)][int]$TimeoutSeconds=180,
@@ -39,12 +39,12 @@ try {
         $fresh=$false
         try {
             $age=([DateTimeOffset]::UtcNow-([DateTimeOffset]$diagnostic.generated_utc)).TotalMinutes
-            $fresh=($age -ge -0.1 -and $age -le 15 -and $diagnostic.schema -eq 4 -and $diagnostic.symbol -ceq $Symbol -and $diagnostic.terminal_identity -eq (Get-Mt5TerminalIdentity $terminal) -and $diagnostic.demo_secret_fields_supplied -eq [bool]$UseDemoSecrets)
+            $fresh=($age -ge -0.1 -and $age -le 15 -and $diagnostic.schema -eq 5 -and $diagnostic.symbol -ceq $Symbol -and $diagnostic.from -ceq $window.from -and $diagnostic.to -ceq $window.to -and $diagnostic.terminal_identity -eq (Get-Mt5TerminalIdentity $terminal) -and $diagnostic.demo_secret_fields_supplied -eq [bool]$UseDemoSecrets)
         } catch { }
         if ($fresh) {$status.readiness=$diagnostic.readiness}
     }
     $r=$status.readiness
-    $checks=Get-Mt5ReadinessChecks $r $Symbol
+    $checks=Get-Mt5ReadinessChecks $r $Symbol $window
     $status.readiness_checks=$checks
     $blocker=Get-Mt5ReadinessBlocker $r $checks
     if ($blocker) {

@@ -26,17 +26,20 @@ Password=$password
 KeepPrivate=0
 "@
 }
-function Get-Mt5ReadinessChecks($Readiness,[string]$ExpectedSymbol="EURUSD") {
+function Get-Mt5ReadinessChecks($Readiness,[string]$ExpectedSymbol="EURUSD",$Window=(Get-Mt5TestWindow "2025.01.01" "2026.12.30")) {
     $r=$Readiness
-    $checks=[ordered]@{terminal_script_executed=($null -ne $r);demo_account=$false;connected=$false;live_trading_disabled=$false;symbol_available=$false;d1_warmup=$false;h4_samples=$false;real_tick_samples=$false}
+    $checks=[ordered]@{terminal_script_executed=($null -ne $r);demo_account=$false;connected=$false;live_trading_disabled=$false;symbol_available=$false;window_matches=$false;d1_warmup=$false;h4_samples=$false;real_tick_samples=$false}
     if ($r) {
         $checks.demo_account=($r.account_present -eq 1 -and $r.demo_account -eq 1)
         $checks.connected=($r.connected -eq 1)
         $checks.live_trading_disabled=($r.live_trading_allowed -eq 0)
-        $checks.symbol_available=($r.allowed_chart -eq 1 -and $r.chart_symbol -ceq $ExpectedSymbol -and $r.symbol_selected -eq 1)
+        $checks.symbol_available=($r.anchor_chart -eq 1 -and $r.allowed_chart -eq 1 -and $r.sample_symbol -ceq $ExpectedSymbol -and $r.symbol_selected -eq 1)
+        $start=$Window.from_unix;$end=$Window.to_unix
+        $checks.window_matches=($r.window_from -eq $start -and $r.window_to -eq $end)
         $checks.d1_warmup=($r.history_samples_attempted -eq 1 -and $r.d1_warmup_bars -ge 202)
         $checks.h4_samples=($r.history_samples_attempted -eq 1 -and $r.h4_start_sample_bars -gt 0 -and $r.h4_end_sample_bars -gt 0)
-        $checks.real_tick_samples=($r.history_samples_attempted -eq 1 -and $r.start_minute_ticks -gt 0 -and $r.end_minute_ticks -gt 0)
+        $checks.real_tick_samples=($r.history_samples_attempted -eq 1 -and $r.start_minute_ticks -gt 0 -and $r.end_minute_ticks -gt 0 -and
+            $r.start_minute_time -ge $start -and $r.start_minute_time -lt ($start+604800) -and $r.end_minute_time -ge ($end-604800) -and $r.end_minute_time -lt $end)
     }
     return $checks
 }
@@ -46,6 +49,7 @@ function Get-Mt5ReadinessBlocker($Readiness,$Checks) {
     if ($Readiness.account_present -ne 1) {return "blocked_no_demo_account"}
     if (!$Checks.connected) {return "blocked_broker_disconnected"}
     if (!$Checks.symbol_available) {return "blocked_symbol_unavailable"}
+    if (!$Checks.window_matches) {return "blocked_readiness_window_mismatch"}
     if (!$Checks.d1_warmup -or !$Checks.h4_samples) {return "blocked_history_samples"}
     if (!$Checks.real_tick_samples) {return "blocked_real_tick_samples"}
     return $null
@@ -63,5 +67,5 @@ function Get-Mt5TestWindow([string]$From,[string]$To) {
     if ($start -lt [datetime]"2025-01-01" -or $end -gt [datetime]"2026-12-30" -or ($end-$start).TotalDays -lt 90) {
         throw "Use an interval of at least 90 days within 2025.01.01–2026.12.30."
     }
-    return @{from=$start.ToString("yyyy.MM.dd",$culture);to=$end.ToString("yyyy.MM.dd",$culture);scope=$(if ($From -eq "2025.01.01" -and $To -eq "2026.12.30") {"full_period"} else {"diagnostic_subset"})}
+    return @{from_unix=([DateTimeOffset]([DateTime]::SpecifyKind($start,[DateTimeKind]::Utc))).ToUnixTimeSeconds();to_unix=([DateTimeOffset]([DateTime]::SpecifyKind($end,[DateTimeKind]::Utc))).ToUnixTimeSeconds();from=$start.ToString("yyyy.MM.dd",$culture);to=$end.ToString("yyyy.MM.dd",$culture);scope=$(if ($From -eq "2025.01.01" -and $To -eq "2026.12.30") {"full_period"} else {"diagnostic_subset"})}
 }

@@ -6,7 +6,8 @@ function AssertBlocker($r,[string]$Expected) {
     if ([string]$actual -ne $Expected) {throw "Incorrect readiness classification: expected $Expected, got $actual"}
 }
 AssertBlocker $null "blocked_readiness_script_not_executed"
-$r=@{account_present=0;demo_account=0;connected=0;live_trading_allowed=0;chart_symbol="EURUSD";allowed_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
+$window=Get-Mt5TestWindow "2025.01.01" "2026.12.30"
+$r=@{window_from=$window.from_unix;window_to=$window.to_unix;start_minute_time=$window.from_unix+43200;end_minute_time=$window.to_unix-43200;account_present=0;demo_account=0;connected=0;live_trading_allowed=0;sample_symbol="EURUSD";allowed_chart=1;anchor_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
 AssertBlocker $r "blocked_no_demo_account"
 $r.account_present=1;AssertBlocker $r "blocked_unsafe_account_or_live_permission"
 $r.demo_account=1;AssertBlocker $r "blocked_broker_disconnected"
@@ -14,9 +15,13 @@ $r.connected=1;$r.symbol_selected=0;AssertBlocker $r "blocked_symbol_unavailable
 $r.symbol_selected=1;AssertBlocker $r "blocked_history_samples"
 $r.history_samples_attempted=1;$r.d1_warmup_bars=202;$r.h4_start_sample_bars=1;$r.h4_end_sample_bars=1;AssertBlocker $r "blocked_real_tick_samples"
 $r.start_minute_ticks=1;$r.end_minute_ticks=1;AssertBlocker $r ""
-$r.chart_symbol="GBPUSD";AssertBlocker $r "blocked_symbol_unavailable"
+$r.start_minute_time=$window.from_unix-60;AssertBlocker $r "blocked_real_tick_samples"
+$r.start_minute_time=$window.from_unix+43200
+$r.window_from=$window.from_unix-86400;AssertBlocker $r "blocked_readiness_window_mismatch"
+$r.window_from=$window.from_unix
+$r.sample_symbol="GBPUSD";AssertBlocker $r "blocked_symbol_unavailable"
 if (!(Get-Mt5ReadinessChecks $r "GBPUSD").symbol_available) {throw "Exact market identity failed"}
-$r.chart_symbol="EURUSD"
+$r.sample_symbol="EURUSD"
 $r.live_trading_allowed=1;AssertBlocker $r "blocked_unsafe_account_or_live_permission"
 if ((Get-Mt5ExitHex -1000012353) -ne "0xC46505BF") {throw "Exit conversion wrong"}
 # Exercise a >256 KiB journal, appended-only isolation, real model and explicit fallback.
