@@ -35,3 +35,5 @@ c++ -std=c++17 -Wall -Wextra -Werror -O2 tests/h4_replay_test.cpp -o "$tmp/h4-te
 "$tmp/h4-test"
 c++ -std=c++17 -Wall -Wextra -Werror -O2 tools/h4_replay.cpp -o "$tmp/h4-replay"
 python3 tests/h4_selection_test.py
+
+python3 tests/verify_mt5_report_test.py

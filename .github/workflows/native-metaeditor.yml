@@ -1,13 +1,8 @@
 name: Native MetaEditor compile (experimental)
 on:
   workflow_dispatch:
-    inputs:
-      run_tester:
-        description: "Attempt real-tick tester without broker credentials (may fail; not compile failure)"
-        type: boolean
-        default: false
   push:
-    branches: [research-v06, research-v07, research-v08]
+    branches: [research-v06, research-v07, research-v08, tester-diagnosis-v09]
 permissions:
   contents: read
 jobs:
@@ -19,49 +14,7 @@ jobs:
       - name: Install official signed MetaTrader 5 in ephemeral runner
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
-          $directory = Join-Path $env:RUNNER_TEMP "MetaTrader5"
-          Invoke-WebRequest -Uri "https://download.terminal.free/cdn/web/metaquotes.ltd/mt5/mt5setup.exe" -OutFile $installer
-          $sig = Get-AuthenticodeSignature $installer
-          if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "MetaQuotes") {
-            throw "Official installer signature verification failed: $($sig.Status)"
-          }
-          $p = Start-Process -FilePath $installer -ArgumentList @("/auto", "/path:`"$directory`"") -PassThru
-          if (!$p.WaitForExit(360000)) { Stop-Process -Id $p.Id -Force; throw "Installer timeout." }
-          $editor = Join-Path $directory "metaeditor64.exe"
-          if (!(Test-Path $editor)) { throw "MetaEditor did not install in expected path." }
-          # The installer may return before the first launch initializes the standard library.
-          # Start a fresh terminal in the runner ONLY to initialize the local data directory.
-          # No account credentials, EA, orders or broker backtest are supplied.
-          $terminalExe = Join-Path $directory "terminal64.exe"
-          if (!(Test-Path $terminalExe)) { throw "Terminal executable missing." }
-          $terminalRoot = Join-Path $env:APPDATA "MetaQuotes\Terminal"
-          function Get-Mql5Library {
-            $candidates = @((Join-Path $directory "MQL5"))
-            if (Test-Path $terminalRoot) {
-              $candidates += @(Get-ChildItem $terminalRoot -Directory | ForEach-Object { Join-Path $_.FullName "MQL5" })
-            }
-            $candidates | Where-Object { Test-Path (Join-Path $_ "Include\Trade\Trade.mqh") } | Select-Object -First 1
-          }
-          $mql = Get-Mql5Library
-          if (!$mql) {
-            $init = Start-Process -FilePath $terminalExe -ArgumentList "/portable" -PassThru
-            try {
-              $deadline = (Get-Date).AddSeconds(90)
-              do {
-                Start-Sleep -Seconds 3
-                $mql = Get-Mql5Library
-              } until ($mql -or (Get-Date) -ge $deadline)
-            } finally {
-              if (!$init.HasExited) { Stop-Process -Id $init.Id -Force }
-            }
-          }
-          if (!$mql) { throw "MT5 standard library not initialized after first launch." }
-          Write-Output "MQL5 standard library ready: $mql"
-          "MT5_TERMINAL=$terminalExe" >> $env:GITHUB_ENV
-          "MT5_EDITOR=$editor" >> $env:GITHUB_ENV
-          "MT5_MQL5=$mql" >> $env:GITHUB_ENV
+          ./tools/install_mt5_ci.ps1
       - name: Compile only (no terminal trading or broker credentials)
         shell: pwsh
         run: ./tools/compile_metaeditor.ps1 -Editor $env:MT5_EDITOR -Mql5Directory $env:MT5_MQL5
@@ -100,15 +53,3 @@ jobs:
           ./tests/heartbeat_reader_test.ps1
           ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -WhatIf
           Write-Output "PASS: monitor reported stopped terminal and task preview made no changes."
-      - name: Attempt native Strategy Tester (real tick mode, no account credentials)
-        if: github.event_name == 'workflow_dispatch' && inputs.run_tester
-        shell: pwsh
-        run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5
-      - name: Retain tester attempt status (never upload account journals)
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_tester
-        uses: actions/upload-artifact@v4
-        with:
-          name: strategy-tester-attempt
-          path: |
-            native-tester-output/status.json
-          if-no-files-found: ignore

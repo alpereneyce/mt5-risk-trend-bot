@@ -1,0 +1,47 @@
+name: Native broker Strategy Tester (explicit verification)
+on:
+  workflow_dispatch:
+  push:
+    branches: [tester-diagnosis-v09]
+permissions:
+  contents: read
+jobs:
+  broker-tester:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official signed MT5 in isolated runner (no login credentials)
+        shell: pwsh
+        run: ./tools/install_mt5_ci.ps1
+      - name: Compile RiskTrend and read-only readiness script
+        shell: pwsh
+        run: |
+          ./tools/compile_metaeditor.ps1 -Editor $env:MT5_EDITOR -Mql5Directory $env:MT5_MQL5
+          ./tools/compile_metaeditor.ps1 -Editor $env:MT5_EDITOR -Mql5Directory $env:MT5_MQL5 -Program TesterReadiness -OutputDirectory native-readiness-build
+      - name: Retain verified native compile outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-tester-builds
+          path: |
+            native-compile-output/compile.log
+            native-compile-output/RiskTrend.ex5
+            native-readiness-build/compile.log
+            native-readiness-build/TesterReadiness.ex5
+      - name: Diagnose terminal startup and demo EURUSD data readiness
+        shell: pwsh
+        run: |
+          Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
+          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi
+      - name: Run real tick Strategy Tester (must produce matching report)
+        shell: pwsh
+        run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi
+      - name: Retain only sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-tester-attempt
+          path: |
+            native-tester-output/startup-diagnostics.json
+            native-tester-output/status.json
+          if-no-files-found: error
