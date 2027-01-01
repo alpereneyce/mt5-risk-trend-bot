@@ -22,7 +22,7 @@ if (!$PSCmdlet.ShouldProcess($name,"Register or update 5-minute read-only monito
 $existing=Get-ScheduledTask -TaskName $name -TaskPath "\" -ErrorAction SilentlyContinue
 if ($existing -and $existing.Description -notlike "RiskTrend read-only monitor*") { throw "A different task already has that name; refusing to overwrite." }
 $ps=(Get-Command powershell.exe -ErrorAction Stop).Source
-$args="-NoProfile -File `"$monitor`" -Terminal `"$term`" -DataDirectory `"$data`" -OutputPath `"$fullOutput`""
+$args="-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$monitor`" -Terminal `"$term`" -DataDirectory `"$data`" -OutputPath `"$fullOutput`""
 if ($fullHistory) {$args+=" -HistoryPath `"$fullHistory`""}
 $action=New-ScheduledTaskAction -Execute $ps -Argument $args
 $trigger=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)

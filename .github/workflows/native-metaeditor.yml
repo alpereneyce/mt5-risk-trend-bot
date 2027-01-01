@@ -57,6 +57,7 @@ jobs:
           if ($recorded.Count -ne 1 -or ($recorded[0] | ConvertFrom-Json).status -ne "terminal_not_running") {
             throw "Monitor did not retain the failed observation."
           }
+          ./tools/windows_demo_setup.ps1 -SelfTest
           ./tests/heartbeat_reader_test.ps1
           ./tests/mt5_readiness_test.ps1
           ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -HistoryPath $history -WhatIf

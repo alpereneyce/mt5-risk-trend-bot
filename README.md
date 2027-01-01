@@ -27,6 +27,7 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [Çoklu piyasada gerçek MT5 testleri ve performans tablosu](docs/MULTI_MARKET_VALIDATION.md)
 - [Risk yönetimi](#risk-yönetimi)
 - [Telefonla kurulum](#telefonla-kurulum)
+- [Windows masaüstü demo kurulum paketi](docs/WINDOWS_DEMO_SETUP.md)
 - [Parametreler](#parametreler)
 - [Test ve doğrulama](#test-ve-doğrulama)
 - [Dosya yapısı](#dosya-yapısı)
