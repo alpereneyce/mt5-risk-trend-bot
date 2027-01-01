@@ -15,7 +15,7 @@ if (Get-Process terminal64 -ErrorAction SilentlyContinue) { throw "Close termina
 if ($DisposableCi -and ($env:GITHUB_ACTIONS -ne "true" -or !$env:RUNNER_TEMP -or !$root.StartsWith($env:RUNNER_TEMP+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase))) {throw "Plain startup probe only in a fresh Actions installation."}
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $out=(Resolve-Path -LiteralPath $OutputDirectory).Path
-$result=[ordered]@{schema=2;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
+$result=[ordered]@{schema=3;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
 $tag="RiskTrendProbe-"+[Guid]::NewGuid().ToString("N")
 $scriptDirectory=Join-Path $root "MQL5\Scripts\$tag"
 $readinessPath=Join-Path $root "MQL5\Files\RiskTrend\tester-readiness.json"
@@ -48,14 +48,14 @@ Symbol=EURUSD
 Period=H4
 ShutdownTerminal=1
 "@ | Set-Content -LiteralPath $config -Encoding Unicode
-    $result.readiness_launch=Invoke-Mt5Launch -Terminal $terminal -Arguments @("/portable","/config:`"$config`"") -TimeoutSeconds 150 -WorkingDirectory $root
+    $result.readiness_launch=Invoke-Mt5Launch -Terminal $terminal -Arguments @("/portable","/config:`"$config`"") -TimeoutSeconds 330 -WorkingDirectory $root
     if (Test-Path -LiteralPath $readinessPath) {
         $r=Get-Content -LiteralPath $readinessPath -Raw | ConvertFrom-Json
         # Copy only fixed numeric fields, no paths/account names/extra fields.
-        $fields=@("schema","connected","account_present","demo_account","live_trading_allowed","eurusd_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error")
+        $fields=@("schema","connected","account_present","demo_account","live_trading_allowed","eurusd_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error","history_rounds","d1_prime_bars","h4_prime_bars","d1_first_date","h4_first_date","server_first_date")
         $safe=[ordered]@{}
         foreach ($field in $fields) { if ($null -eq $r.$field -or $r.$field -isnot [ValueType]) {throw "Invalid readiness schema."};$safe[$field]=[long]$r.$field }
-        if ($safe.schema -ne 2) {throw "Invalid readiness schema."}
+        if ($safe.schema -ne 3) {throw "Invalid readiness schema."}
         $result.readiness=$safe
     }
 } finally {

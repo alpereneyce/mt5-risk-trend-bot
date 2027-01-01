@@ -69,3 +69,9 @@ Alternatif ücretsiz yöntem: ayrı bir portable Windows MT5 kurulumunda operat�
 - Gerçek broker raporu ve gerçek demo ileri test sonucu **BEKLİYOR**. Pine Editor doğrulaması bu düzeltmenin kapsamında değildir.
 
 [MT5 komut satırı yapılandırması](https://www.metatrader5.com/en/terminal/help/start_advanced/start) · [MT5 Strategy Tester](https://www.metatrader5.com/en/terminal/help/algotrading/testing) · [GitHub Actions faturalandırma](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
+## 5. Yetkili demo bağlantısının ilk gerçek doğrulaması (1 Ocak 2027)
+
+Operatör üç Actions secret'ını kendisi ekledi. [Manuel main koşusu 53129530156](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53129530156), [güvenli JSON kanıtı](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53129530156/artifacts/18397502331). İmzalı terminal, EA ve script derlemesi başarılı. MT5 API'sinden `account_present=1, demo_account=1, connected=1, live_trading_allowed=0, symbol_selected=1` ölçüldü: bağlantı artık kanıtlanmış durumda. İki gerçek tick örneğinde sırasıyla 44 ve 152 tick alındı; bu bütün test aralığının kapsamını kanıtlamaz. D1 ısınma örneği 167/202, H4 başlangıç/bitiş örnekleri 0/0; iki cache synchronization değeri 0. Sonuç `blocked_history_samples`, rapor yok, tester başlatılmadı.
+
+MQL5 [CopyRates belgesi](https://www.mql5.com/en/docs/series/copyrates) script çağrısının ilk seferde yalnız hazır veri miktarını döndürebildiğini ve yüklemenin sonraki çağrılarda devam ettiğini açıklar. Bu nedenle hazırlık betiğinde D1/H4 cache ısınması, aynı tarih aralıkları için en çok 30 tur/180 saniyelik sınırlı yeniden deneme (tek API çağrısı bu süreyi aşabilir; dış süreç için 330 saniye üst sınır), son cache kimliği ve yeniden bağlantı/güvenlik kontrolü eklendi. 202 D1, iki H4 ve iki tick örneğiyle ilgili kabul koşulları gevşetilmedi. Test raporu olmadan sonuç başarılı sayılmaz.
