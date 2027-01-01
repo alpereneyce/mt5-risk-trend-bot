@@ -6,14 +6,12 @@ on:
         description: "Use isolated demo investor credentials from Actions secrets (never real account)"
         type: boolean
         default: false
-  push:
-    branches: [tester-diagnosis-v09]
 permissions:
   contents: read
 jobs:
   broker-tester:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install official signed MT5 in isolated runner (no login credentials)
@@ -51,7 +49,7 @@ jobs:
           MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
         run: |
           $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
-          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets
+          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -TimeoutSeconds 900
       - name: Retain only sanitized evidence
         if: always()
         uses: actions/upload-artifact@v4

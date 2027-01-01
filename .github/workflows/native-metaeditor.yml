@@ -2,7 +2,7 @@ name: Native MetaEditor compile (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [research-v06, research-v07, research-v08, tester-diagnosis-v09]
+    branches: [main, research-v06, research-v07, research-v08, tester-diagnosis-v09]
 permissions:
   contents: read
 jobs:

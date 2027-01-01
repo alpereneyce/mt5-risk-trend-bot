@@ -26,15 +26,20 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 - Sinyal, hesaplanan lot, ilk stop ve hedef, reject, trailing, günlük/zirve kilidi, yeniden başlama, gap, haber dönemi, marjin ve portföy sınırlarını test et.
 - MT5 raporunu, Journal/Experts loglarını, build, sembol, veri tarihi ve varsayımlarla sakla. Geçmişe uyarlamayı ayrı, ileri bölümü ayrı tut. Demo forward sonucu görülmeden başarı sayma.
 
-### Tek kullanımlık Windows terminalinde otomatik tester denemesi (v0.7)
+### Tek kullanımlık Windows terminalinde otomatik tester (1 Ocak 2027 düzeltmesi)
 
-[Resmî komut satırı yapılandırması](https://www.metatrader5.com/en/terminal/help/start_advanced/start). Sadece ayrı portable MT5 kurulumunda, varsa operatörün zaten kurduğu demo bağlantısı ile:
+[Kanıtlar, kök neden, Actions koşuları ve demo erişimi](MT5_TESTER_DIAGNOSIS.md). Eski `run_tester=true` derleme seçeneğinin yerini ayrı manuel **Native broker Strategy Tester (explicit verification)** iş akışı alır. Demo erişimi sağlanmadan rapor beklenmez. Önceden bağlanılmış, ayrılmış portable Windows MT5 kurulumunda (normal grafik işlemleri kapalı, başka terminal süreci yok):
 
 ```powershell
-./tools/run_mt5_tester.ps1 -Terminal "C:\MT5-test\terminal64.exe" -Expert "C:\build\RiskTrend.ex5" -Symbol EURUSD
+./tools/compile_metaeditor.ps1 -Editor "C:\MT5-test\metaeditor64.exe" -Mql5Directory "C:\MT5-test\MQL5"
+./tools/compile_metaeditor.ps1 -Editor "C:\MT5-test\metaeditor64.exe" -Mql5Directory "C:\MT5-test\MQL5" -Program TesterReadiness -OutputDirectory native-readiness-build
+./tools/probe_mt5_startup.ps1 -Terminal "C:\MT5-test\terminal64.exe" -Probe native-readiness-build/TesterReadiness.ex5
+./tools/run_mt5_tester.ps1 -Terminal "C:\MT5-test\terminal64.exe" -Expert native-compile-output/RiskTrend.ex5 -Symbol EURUSD
 ```
 
-Araç H4, Model=4 (gerçek tick modu), 2025–2026, 10.000 sanal USD, tek sembol, optimizasyon kapalı, sadece yerel ajan ve tester parametresinde giriş izni yapılandırır. Normal grafiklerde algoritmik işlem kapalıdır; mevcut MT5 süreçleri açıksa başlamaz. Rapor yoksa başarısız döner; rapor oluşsa bile veri kalitesi, giriş parametreleri, maliyetler ve Journal elle doğrulanmadan kabul değildir. Hesap bilgileri içerebilecek yerel rapor/günlükleri paylaşma. GitHub'da manuel `run_tester=true` seçeneği yalnız durum JSON'unu yükler, hesap bilgisi sağlamaz. Derleme ve tester denemesi birbirinden ayrı kontrol adımlarıdır; rapor olmayan deneme başarısız sayılır.
+Araç H4, Model=4, 2025.01.01–2026.12.30, 10.000 sanal USD, tek sembol, optimizasyon kapalı, yalnız yerel ajan ve tester içi giriş izni kullanır. Demo bağlantısı ve örnek veri kapılarını geçmeden başlamaz. Geçerli rapor olmadan iş akışı başarısız kalır. Raporun İngilizce HTML formatı, kesin tarih ve model kanıtı ile kalite alanları kontrol edilir. Rapor doğrulansa dahi maliyetler, sonuçlar, risk limitleri ve Journal ayrıca elle incelenmelidir. Hesap bilgileri içerebilecek yerel rapor/günlükleri paylaşma.
+
+**Tarihsel kayıt (eski iş akışı):**
 
 **31 Aralık 2026, v0.7 [gerçek Windows koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866):** kurulum ve gerçek derleme başarılı, 0 hata/0 uyarı (2796 ms), [EX5/log artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866/artifacts/18358951503). Tester başlatıldı, `blocked_no_verified_report` döndü; [durum artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53035810866/artifacts/18357494412). Hiçbir broker kimlik bilgisi sağlanmadı; geçerli rapor oluşmadı. Bu durumun kesin sebebi (broker verisi, bağlantı veya terminal başlangıcı) doğrulanamadı. İş akışı tester adımında başarısız; derleme adımı başarılıdır. Tekrarlı otomatik tester denemeleri bundan sonra manuel girişle çalıştırılır. TradingView oturumsuz grafik ekranı tekrar kontrol edildi; Pine Editor erişilemedi, gerçek Pine derlemesi hâlâ bekliyor.
 
@@ -44,7 +49,7 @@ Araç H4, Model=4 (gerçek tick modu), 2025–2026, 10.000 sanal USD, tek sembol
 
 - **MetaEditor 0 hata / 0 uyarı**, 2863 ms. [EX5 ve derleme logu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626/artifacts/18359872551).
 - PowerShell araçları sözdizimi, dokuz sentetik heartbeat ekranı durumu ve kapalı terminalde fail-closed gözlem testi başarılı; zamanlanmış görevin `-WhatIf` önizlemesi başarılı. Bu, uzak VPS üzerinde gerçek dağıtım değildir.
-- EURUSD/H4, Model=4 tester tekrar başlatıldı. [Durum artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626/artifacts/18360257724): terminal kendi kendine çıkmış, `exit_code=-1000012353`, `report_exists=false`, `credentials_supplied=false`; dört ayrıştırılmış hata kategorisi eşleşmedi. Kesin çıkış nedeni doğrulanamadı. **Gerçek broker backtesti tamamlanmadı.** Derleme ve monitör adımları başarılı olsa da tester adımı başarısızdır. İsteğe bağlı tester manuel çalıştırılır; operatör ayrılmış portable terminali daha önce oturum açılmış demo broker ve geçmiş veriyle sağlamalıdır.
+- EURUSD/H4, Model=4 tester tekrar başlatıldı. [Durum artifact](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626/artifacts/18360257724): terminal kendi kendine çıkmış, `exit_code=-1000012353`, `report_exists=false`, `credentials_supplied=false`; dört ayrıştırılmış hata kategorisi eşleşmedi. Kesin dahili çıkış nedeni doğrulanamadı. Sonraki kontrollü deneyde demo hesabı/bağlantı eksikliği doğrudan kanıtlandı; [güncel tanı](MT5_TESTER_DIAGNOSIS.md). **Gerçek broker backtesti tamamlanmadı.** Derleme ve monitör adımları başarılı olsa da tester adımı başarısızdır. İsteğe bağlı tester manuel çalıştırılır; operatör ayrılmış portable terminali daha önce oturum açılmış demo broker ve geçmiş veriyle sağlamalıdır.
 - [Taşınabilir test koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757714) başarılı, 79 sentetik EA senaryosu/308 assertion.
 
 ## C. Pine Editor
