@@ -36,52 +36,70 @@ function Get-Mt5LogFiles([string]$Root) {
     }
     return $found
 }
-function Read-Mt5NewLogText($File,[long]$Offset) {
-    # Read only bytes appended since this launch. Bound memory and never emit raw text.
-    $stream=$null
+function Read-Mt5LogScan($File,[long]$Offset,[string]$ExpectedExpertTag="") {
+    # Stream every appended line, not just the first 256 KiB. No raw line leaves this function.
+    # An oversized, replaced, still-growing or unreadable journal fails closed.
+    $scan=[ordered]@{complete=$false;lines=0;bytes=0;login_or_authorization=$false;connection_error=$false;history_error=$false;initialization_error=$false;tester_started=$false;real_tick_model_seen=$false;generated_tick_fallback_seen=$false;tester_finished=$false;unique_test_tag_seen=$false;fallback_notice_count=0}
+    $stream=$null;$reader=$null
     try {
         $stream=[IO.File]::Open($File.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
-        if ($Offset -ge $stream.Length) {return ""}
+        $length=$stream.Length
+        $scan.bytes=$length-$Offset
+        if ($Offset -lt 0 -or $Offset -gt $length -or $scan.bytes -gt 67108864) {return $scan}
+        if ($Offset -eq $length) {$scan.complete=$true;return $scan}
         $prefix=New-Object byte[] 2;$null=$stream.Read($prefix,0,2)
         $encoding=[Text.Encoding]::UTF8
-        if ($prefix[0] -eq 255 -and $prefix[1] -eq 254) {$encoding=[Text.Encoding]::Unicode}
-        elseif ($prefix[0] -eq 254 -and $prefix[1] -eq 255) {$encoding=[Text.Encoding]::BigEndianUnicode}
+        if (($prefix[0] -eq 255 -and $prefix[1] -eq 254) -or ($prefix[0] -ne 0 -and $prefix[1] -eq 0)) {$encoding=[Text.Encoding]::Unicode}
+        elseif (($prefix[0] -eq 254 -and $prefix[1] -eq 255) -or ($prefix[0] -eq 0 -and $prefix[1] -ne 0)) {$encoding=[Text.Encoding]::BigEndianUnicode}
         $stream.Position=$Offset
-        # MT5 journals normally have BOM. Strip NULs for older bare UTF-16 logs.
-        $reader=[IO.StreamReader]::new($stream,$encoding,$true,4096,$true)
-        try {
-            $buffer=New-Object char[] 262144
-            $count=$reader.ReadBlock($buffer,0,$buffer.Length)
-            return ([string]::new($buffer,0,$count)).Replace([string][char]0,"")
-        } finally {$reader.Dispose()}
-    } catch {return ""} finally {if ($stream) {$stream.Dispose()}}
+        $reader=[IO.StreamReader]::new($stream,$encoding,$true,65536,$true)
+        $tagRegex=$(if ($ExpectedExpertTag) {[regex]::Escape($ExpectedExpertTag)} else {""})
+        while ($null -ne ($line=$reader.ReadLine())) {
+            $scan.lines++
+            if ($line.Length -gt 1048576) {return $scan}
+            if ($line -match '(?i)authorization failed|login failed|no account|not authorized|invalid account|no trading account|account not specified') {$scan.login_or_authorization=$true}
+            if ($line -match '(?i)no connection|not connected|connection failed|network unavailable') {$scan.connection_error=$true}
+            if ($line -match '(?i)no history|history.*(failed|unavailable)|no tick data|not enough data') {$scan.history_error=$true}
+            if ($line -match '(?i)initialization failed|cannot start|failed to start|critical error') {$scan.initialization_error=$true}
+            # MT5's generic "ticks generated" summary is not evidence of fallback.
+            # Explicit absence/discard/generation notices are conservatively treated as fallback.
+            if ($line -match '(?i)real ticks.*(absent|not available|missing|discarded)|every tick generation (?:was )?used|generated ticks (?:were )?used (?:instead|for)') {
+                $scan.generated_tick_fallback_seen=$true;$scan.fallback_notice_count++
+            }
+            if ($tagRegex -and $line -match $tagRegex) {$scan.unique_test_tag_seen=$true}
+            if ($line -match '(?i)testing started|test started|start testing|testing of Experts.*started') {$scan.tester_started=$true}
+            if ($line -match '(?i)every tick based on real ticks|generating based on real ticks') {$scan.real_tick_model_seen=$true}
+            if ($line -match '(?i)\btest(?:ing)?\b.*\b(?:finished|passed)\b') {$scan.tester_finished=$true}
+        }
+        if ($stream.Length -eq $length) {$scan.complete=$true}
+    } catch { } finally {if ($reader) {$reader.Dispose()};if ($stream) {$stream.Dispose()}}
+    return $scan
 }
 function Get-Mt5SafeEvidence([string]$Root,[datetime]$Since,$Baseline,[string]$ExpectedExpertTag="") {
     $categories=[ordered]@{login_or_authorization=$false;connection_error=$false;history_error=$false;initialization_error=$false;tester_started=$false;real_tick_model_seen=$false;generated_tick_fallback_seen=$false;tester_finished=$false;unique_test_tag_seen=$false;log_evidence_incomplete=$false}
-    $sources=[ordered]@{terminal_logs=0;tester_logs=0;agent_logs=0;mql_logs=0;fresh_log_lines=0;matched_data_roots=@(Get-Mt5DataRoots $Root).Count}
+    $sources=[ordered]@{terminal_logs=0;tester_logs=0;agent_logs=0;mql_logs=0;fresh_log_lines=0;fresh_log_bytes=0;incomplete_log_files=0;fallback_notice_count=0;matched_data_roots=@(Get-Mt5DataRoots $Root).Count}
     foreach ($item in @(Get-Mt5LogFiles $Root)) {
         $file=$item.file
         $offset=0
         if ($Baseline.ContainsKey($file.FullName)) {$offset=[long]$Baseline[$file.FullName]}
-        # A truncated/replaced log cannot be treated as reliable appended evidence.
         if ($file.LastWriteTimeUtc -lt $Since.AddSeconds(-2)) {continue}
-        if ($file.Length -lt $offset -or $file.Length-$offset -gt 262144) {$categories.log_evidence_incomplete=$true;continue}
         if ($file.Length -eq $offset) {continue}
-        $j=Read-Mt5NewLogText $file $offset
-        if (!$j) {$categories.log_evidence_incomplete=$true;continue}
+        $scan=Read-Mt5LogScan $file $offset $ExpectedExpertTag
+        if (!$scan.complete) {$categories.log_evidence_incomplete=$true;$sources.incomplete_log_files++}
         $sources[$item.category]++
-        $sources.fresh_log_lines+=@($j -split "\r?\n").Count
-        if ($j -match '(?i)authorization failed|login failed|no account|not authorized|invalid account|no trading account|account not specified') {$categories.login_or_authorization=$true}
-        if ($j -match '(?i)no connection|not connected|connection failed|network unavailable') {$categories.connection_error=$true}
-        if ($j -match '(?i)no history|history.*(failed|unavailable)|no tick data|not enough data') {$categories.history_error=$true}
-        if ($j -match '(?i)initialization failed|cannot start|failed to start|critical error') {$categories.initialization_error=$true}
-        if ($j -match '(?i)real ticks.*(absent|not available|missing|discarded)|every tick generation used|generated ticks|ticks generated') {$categories.generated_tick_fallback_seen=$true}
-        # Require the unique EA folder tag in this appended journal for model/start evidence.
-        if ($ExpectedExpertTag -and $item.category -in @("tester_logs","agent_logs") -and $j -match [regex]::Escape($ExpectedExpertTag)) {
+        $sources.fresh_log_lines+=$scan.lines
+        $sources.fresh_log_bytes+=[Math]::Max(0,$scan.bytes)
+        $sources.fallback_notice_count+=$scan.fallback_notice_count
+        foreach ($name in @("login_or_authorization","connection_error","history_error","initialization_error","generated_tick_fallback_seen")) {
+            if ($scan[$name]) {$categories[$name]=$true}
+        }
+        # Model/start/finish evidence is considered only in a fresh tester/agent journal
+        # containing this run's unique expert tag, never an unrelated terminal log.
+        if ($scan.complete -and $scan.unique_test_tag_seen -and $item.category -in @("tester_logs","agent_logs")) {
             $categories.unique_test_tag_seen=$true
-            if ($j -match '(?i)testing started|test started|start testing|testing of Experts.*started') {$categories.tester_started=$true}
-            if ($j -match '(?i)every tick based on real ticks|generating based on real ticks') {$categories.real_tick_model_seen=$true}
-            if ($j -match '(?i)testing finished|test finished|test passed') {$categories.tester_finished=$true}
+            foreach ($name in @("tester_started","real_tick_model_seen","tester_finished")) {
+                if ($scan[$name]) {$categories[$name]=$true}
+            }
         }
     }
     $events=@()
