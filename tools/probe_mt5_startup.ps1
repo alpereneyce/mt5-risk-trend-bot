@@ -19,7 +19,7 @@ if ($DisposableCi -and ($env:GITHUB_ACTIONS -ne "true" -or !$env:RUNNER_TEMP -or
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $out=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $window=Get-Mt5TestWindow $TestFrom $TestTo
-$result=[ordered]@{schema=5;symbol=$Symbol;from=$window.from;to=$window.to;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
+$result=[ordered]@{schema=6;symbol=$Symbol;from=$window.from;to=$window.to;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
 $tag="RiskTrendProbe-"+[Guid]::NewGuid().ToString("N")
 $scriptDirectory=Join-Path $root "MQL5\Scripts\$tag"
 $presets=Join-Path $root "MQL5\Presets"
@@ -60,10 +60,10 @@ ShutdownTerminal=1
     if (Test-Path -LiteralPath $readinessPath) {
         $r=Get-Content -LiteralPath $readinessPath -Raw | ConvertFrom-Json
         # Copy only fixed numeric fields, no paths/account names/extra fields.
-        $fields=@("schema","anchor_chart","window_from","window_to","start_minute_time","end_minute_time","connected","account_present","demo_account","live_trading_allowed","allowed_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error","history_rounds","d1_prime_bars","h4_prime_bars","d1_first_date","h4_first_date","server_first_date")
+        $fields=@("schema","anchor_chart","window_from","window_to","start_minute_time","end_minute_time","start_m1_count","end_m1_count","start_sample_method","end_sample_method","connected","account_present","demo_account","live_trading_allowed","allowed_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error","history_rounds","d1_prime_bars","h4_prime_bars","d1_first_date","h4_first_date","server_first_date")
         $safe=[ordered]@{}
         foreach ($field in $fields) { if ($null -eq $r.$field -or $r.$field -isnot [ValueType]) {throw "Invalid readiness schema."};$safe[$field]=[long]$r.$field }
-        if ($safe.schema -ne 5 -or $r.sample_symbol -cnotin @("","EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC","ETHUSD","BTCUSDT","BTCUSDm","WTI","XBRUSD")) {throw "Invalid readiness schema."}
+        if ($safe.schema -ne 6 -or $r.sample_symbol -cnotin @("","EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC","ETHUSD","BTCUSDT","BTCUSDm","WTI","XBRUSD")) {throw "Invalid readiness schema."}
         $safe.sample_symbol=[string]$r.sample_symbol
         $catalog=[ordered]@{}
         foreach ($name in @("EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC","ETHUSD","BTCUSDT","BTCUSDm","WTI","XBRUSD")) {

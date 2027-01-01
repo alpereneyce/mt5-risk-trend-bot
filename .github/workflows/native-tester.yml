@@ -7,9 +7,10 @@ on:
         type: boolean
         default: false
       market_suite:
-        description: "Test six representative markets separately (not a portfolio test)"
-        type: boolean
-        default: false
+        description: "single = chosen symbol, verified = four validated markets, data_audit = includes unresolved/unavailable symbols"
+        type: choice
+        options: [single, verified, data_audit]
+        default: single
       single_symbol:
         description: "Exact broker symbol for single-market run"
         type: choice
@@ -34,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        symbol: ${{ fromJSON(inputs.market_suite && '["EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD"]' || format('["{0}"]', inputs.single_symbol)) }}
+        symbol: ${{ fromJSON(inputs.market_suite == 'verified' && '["EURUSD","GBPUSD","XAUUSD","US500"]' || inputs.market_suite == 'data_audit' && '["EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","WTI"]' || format('["{0}"]', inputs.single_symbol)) }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -99,3 +100,25 @@ jobs:
             native-tester-output/status.json
             native-tester-output/demo-observation.json
           if-no-files-found: error
+
+  performance-summary:
+    needs: broker-tester
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: strategy-tester-attempt-*
+          path: collected-evidence
+      - name: Summarize only verified performance evidence
+        shell: bash
+        run: |
+          mapfile -t reports < <(find collected-evidence -name status.json -type f | sort)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "No native status evidence; no performance report" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          python3 tools/summarize_native_reports.py "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"

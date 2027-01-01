@@ -39,7 +39,7 @@ try {
         $fresh=$false
         try {
             $age=([DateTimeOffset]::UtcNow-([DateTimeOffset]$diagnostic.generated_utc)).TotalMinutes
-            $fresh=($age -ge -0.1 -and $age -le 15 -and $diagnostic.schema -eq 5 -and $diagnostic.symbol -ceq $Symbol -and $diagnostic.from -ceq $window.from -and $diagnostic.to -ceq $window.to -and $diagnostic.terminal_identity -eq (Get-Mt5TerminalIdentity $terminal) -and $diagnostic.demo_secret_fields_supplied -eq [bool]$UseDemoSecrets)
+            $fresh=($age -ge -0.1 -and $age -le 15 -and $diagnostic.schema -eq 6 -and $diagnostic.symbol -ceq $Symbol -and $diagnostic.from -ceq $window.from -and $diagnostic.to -ceq $window.to -and $diagnostic.terminal_identity -eq (Get-Mt5TerminalIdentity $terminal) -and $diagnostic.demo_secret_fields_supplied -eq [bool]$UseDemoSecrets)
         } catch { }
         if ($fresh) {$status.readiness=$diagnostic.readiness}
     }

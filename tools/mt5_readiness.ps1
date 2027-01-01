@@ -39,6 +39,7 @@ function Get-Mt5ReadinessChecks($Readiness,[string]$ExpectedSymbol="EURUSD",$Win
         $checks.d1_warmup=($r.history_samples_attempted -eq 1 -and $r.d1_warmup_bars -ge 202)
         $checks.h4_samples=($r.history_samples_attempted -eq 1 -and $r.h4_start_sample_bars -gt 0 -and $r.h4_end_sample_bars -gt 0)
         $checks.real_tick_samples=($r.history_samples_attempted -eq 1 -and $r.start_minute_ticks -gt 0 -and $r.end_minute_ticks -gt 0 -and
+            $r.start_sample_method -in @(1,2) -and $r.end_sample_method -in @(1,2) -and
             $r.start_minute_time -ge $start -and $r.start_minute_time -lt ($start+604800) -and $r.end_minute_time -ge ($end-604800) -and $r.end_minute_time -lt $end)
     }
     return $checks

@@ -33,7 +33,7 @@ try {
     $diagnostic=Get-Content -LiteralPath (Join-Path $out "startup-diagnostics.json") -Raw | ConvertFrom-Json
     $window=Get-Mt5TestWindow $diagnostic.from $diagnostic.to
     $age=([DateTimeOffset]::UtcNow-([DateTimeOffset]$diagnostic.generated_utc)).TotalMinutes
-    if ($age -lt -0.1 -or $age -gt 15 -or $diagnostic.schema -ne 5 -or $diagnostic.symbol -cne "EURUSD" -or
+    if ($age -lt -0.1 -or $age -gt 15 -or $diagnostic.schema -ne 6 -or $diagnostic.symbol -cne "EURUSD" -or
         $diagnostic.terminal_identity -ne (Get-Mt5TerminalIdentity $terminal) -or !$diagnostic.demo_secret_fields_supplied -or
         (Get-Mt5ReadinessBlocker $diagnostic.readiness (Get-Mt5ReadinessChecks $diagnostic.readiness "EURUSD" $window))) {
         $result.status="blocked_demo_readiness";throw "Fresh safe demo readiness is required."

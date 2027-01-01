@@ -7,7 +7,7 @@ function AssertBlocker($r,[string]$Expected) {
 }
 AssertBlocker $null "blocked_readiness_script_not_executed"
 $window=Get-Mt5TestWindow "2025.01.01" "2026.12.30"
-$r=@{window_from=$window.from_unix;window_to=$window.to_unix;start_minute_time=$window.from_unix+43200;end_minute_time=$window.to_unix-43200;account_present=0;demo_account=0;connected=0;live_trading_allowed=0;sample_symbol="EURUSD";allowed_chart=1;anchor_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
+$r=@{start_sample_method=1;end_sample_method=1;window_from=$window.from_unix;window_to=$window.to_unix;start_minute_time=$window.from_unix+43200;end_minute_time=$window.to_unix-43200;account_present=0;demo_account=0;connected=0;live_trading_allowed=0;sample_symbol="EURUSD";allowed_chart=1;anchor_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
 AssertBlocker $r "blocked_no_demo_account"
 $r.account_present=1;AssertBlocker $r "blocked_unsafe_account_or_live_permission"
 $r.demo_account=1;AssertBlocker $r "blocked_broker_disconnected"

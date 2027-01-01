@@ -1,6 +1,6 @@
 // Non-trading diagnostic script. Never submits an order or changes risk configuration.
 #property strict
-#property version "1.020"
+#property version "1.030"
 #property description "Read-only broker symbol/history/tick readiness for RiskTrend tester"
 // A CopyRates call in a script can return only the currently downloaded portion.
 // Retry the same dated request while the history loader builds its timeseries.
@@ -15,9 +15,10 @@ bool SafeDemoConnection()
 input string InpSymbol="EURUSD";
 input string InpTestFrom="2025.01.01";
 input string InpTestTo="2026.12.30";
-// Choose only predetermined weekday noon samples inside the first/last seven
-// days; record the actual sampled historical minute. No performance selection.
-int SampleWeek(const string symbol,const datetime first,const datetime limit,const ulong deadline,int &error,datetime &sample)
+// Sample a fixed set of actual M1 bars inside the first/last seven days.
+// Prefer weekday noon first; alternate sessions use predetermined M1 bar indices.
+// Record the actual sampled minute; never generate ticks or select by performance.
+int SampleWeek(const string symbol,const datetime first,const datetime limit,const ulong deadline,int &error,datetime &sample,int &m1Count,int &method)
 {
    MqlTick ticks[];
    for(datetime d=first;d<limit && GetTickCount64()<deadline && SafeDemoConnection();d+=86400)
@@ -28,7 +29,28 @@ int SampleWeek(const string symbol,const datetime first,const datetime limit,con
       ResetLastError();
       int n=CopyTicksRange(symbol,ticks,COPY_TICKS_ALL,(ulong)minute*1000,(ulong)minute*1000+59999);
       error=GetLastError();
-      if(n>0) {sample=minute;return n;}
+      if(n>0) {sample=minute;method=1;return n;}
+   }
+   // Instruments with short/shifted sessions may have no noon quote.
+   // Use the broker's existing minute bars, not fabricated chart data.
+   if(GetTickCount64()<deadline && SafeDemoConnection())
+   {
+      MqlRates m1[];
+      ResetLastError();
+      m1Count=CopyRates(symbol,PERIOD_M1,first,limit-1,m1);
+      if(m1Count>0)
+      {
+         for(int i=0;i<5 && GetTickCount64()<deadline && SafeDemoConnection();i++)
+         {
+            int index=(m1Count-1)*i/4;
+            datetime minute=m1[index].time;
+            if(minute<first || minute>=limit) continue;
+            ResetLastError();
+            int n=CopyTicksRange(symbol,ticks,COPY_TICKS_ALL,(ulong)minute*1000,(ulong)minute*1000+59999);
+            error=GetLastError();
+            if(n>0) {sample=minute;method=2;return n;}
+         }
+      }
    }
    return 0;
 }
@@ -47,6 +69,7 @@ void OnStart()
    bool windowValid=(TimeToString(from,TIME_DATE)==InpTestFrom && TimeToString(to,TIME_DATE)==InpTestTo &&
         from>=D'2025.01.01 00:00' && to<=D'2026.12.30 00:00' && to-from>=90*86400);
    datetime startMinute=0,endMinute=0;
+   int startM1=-1,endM1=-1,startMethod=0,endMethod=0;
    int d1=-1,h4Start=-1,h4End=-1,tickStart=-1,tickEnd=-1;
    int d1Err=0,h4StartErr=0,h4EndErr=0,tickStartErr=0,tickEndErr=0;
    bool selected=false,d1Sync=false,h4Sync=false,historyAttempted=false;
@@ -99,9 +122,9 @@ void OnStart()
          // Read actual ticks from the requested interval, not a date outside it.
          ulong tickDeadline=GetTickCount64()+90000;
          if(SafeDemoConnection())
-            tickStart=SampleWeek(symbol,from,from+7*86400,tickDeadline,tickStartErr,startMinute);
+            tickStart=SampleWeek(symbol,from,from+7*86400,tickDeadline,tickStartErr,startMinute,startM1,startMethod);
          if(SafeDemoConnection())
-            tickEnd=SampleWeek(symbol,to-7*86400,to,tickDeadline,tickEndErr,endMinute);
+            tickEnd=SampleWeek(symbol,to-7*86400,to,tickDeadline,tickEndErr,endMinute,endM1,endMethod);
          // Observe cache state after the asynchronous download/rebuild, not before.
          d1Sync=(bool)SeriesInfoInteger(symbol,PERIOD_D1,SERIES_SYNCHRONIZED);
          h4Sync=(bool)SeriesInfoInteger(symbol,PERIOD_H4,SERIES_SYNCHRONIZED);
@@ -131,7 +154,7 @@ void OnStart()
          catalog+=StringFormat("\"%s\":%d",candidates[i],(int)available);
       }
    }
-   string json=StringFormat("{\"schema\":5,\"sample_symbol\":\"%s\",\"anchor_chart\":%d,\"catalog\":{%s},\"window_from\":%I64d,\"window_to\":%I64d,\"start_minute_time\":%I64d,\"end_minute_time\":%I64d,\"connected\":%d,\"account_present\":%d,\"demo_account\":%d,\"live_trading_allowed\":%d,\"allowed_chart\":%d,\"symbol_selected\":%d,\"d1_cache_synchronized\":%d,\"h4_cache_synchronized\":%d,\"d1_cached_bars\":%I64d,\"h4_cached_bars\":%I64d,\"history_samples_attempted\":%d,\"d1_warmup_bars\":%d,\"d1_error\":%d,\"h4_start_sample_bars\":%d,\"h4_start_error\":%d,\"h4_end_sample_bars\":%d,\"h4_end_error\":%d,\"start_minute_ticks\":%d,\"start_ticks_error\":%d,\"end_minute_ticks\":%d,\"end_ticks_error\":%d,\"history_rounds\":%d,\"d1_prime_bars\":%d,\"h4_prime_bars\":%d,\"d1_first_date\":%I64d,\"h4_first_date\":%I64d,\"server_first_date\":%I64d}",
-         exact?symbol:"",(int)anchor,catalog,(long)(windowValid?from:0),(long)(windowValid?to:0),(long)startMinute,(long)endMinute,(int)connected,(int)hasAccount,(int)demo,(int)tradingAllowed,(int)exact,(int)selected,(int)d1Sync,(int)h4Sync,d1Cached,h4Cached,(int)historyAttempted,d1,d1Err,h4Start,h4StartErr,h4End,h4EndErr,tickStart,tickStartErr,tickEnd,tickEndErr,historyRounds,d1Primed,h4Primed,d1FirstDate,h4FirstDate,serverFirstDate);
+   string json=StringFormat("{\"schema\":6,\"sample_symbol\":\"%s\",\"anchor_chart\":%d,\"catalog\":{%s},\"window_from\":%I64d,\"window_to\":%I64d,\"start_minute_time\":%I64d,\"end_minute_time\":%I64d,\"start_m1_count\":%d,\"end_m1_count\":%d,\"start_sample_method\":%d,\"end_sample_method\":%d,\"connected\":%d,\"account_present\":%d,\"demo_account\":%d,\"live_trading_allowed\":%d,\"allowed_chart\":%d,\"symbol_selected\":%d,\"d1_cache_synchronized\":%d,\"h4_cache_synchronized\":%d,\"d1_cached_bars\":%I64d,\"h4_cached_bars\":%I64d,\"history_samples_attempted\":%d,\"d1_warmup_bars\":%d,\"d1_error\":%d,\"h4_start_sample_bars\":%d,\"h4_start_error\":%d,\"h4_end_sample_bars\":%d,\"h4_end_error\":%d,\"start_minute_ticks\":%d,\"start_ticks_error\":%d,\"end_minute_ticks\":%d,\"end_ticks_error\":%d,\"history_rounds\":%d,\"d1_prime_bars\":%d,\"h4_prime_bars\":%d,\"d1_first_date\":%I64d,\"h4_first_date\":%I64d,\"server_first_date\":%I64d}",
+         exact?symbol:"",(int)anchor,catalog,(long)(windowValid?from:0),(long)(windowValid?to:0),(long)startMinute,(long)endMinute,startM1,endM1,startMethod,endMethod,(int)connected,(int)hasAccount,(int)demo,(int)tradingAllowed,(int)exact,(int)selected,(int)d1Sync,(int)h4Sync,d1Cached,h4Cached,(int)historyAttempted,d1,d1Err,h4Start,h4StartErr,h4End,h4EndErr,tickStart,tickStartErr,tickEnd,tickEndErr,historyRounds,d1Primed,h4Primed,d1FirstDate,h4FirstDate,serverFirstDate);
    FileWriteString(f,json);FileClose(f);
 }
