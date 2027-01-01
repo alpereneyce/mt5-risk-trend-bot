@@ -1,6 +1,6 @@
 # Native doğrulama — MetaEditor, Strategy Tester, TradingView
 
-Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamalarının kontrol listesidir. **Taşınabilir test başarısı gerçek MT5 veya Pine derleme başarısı anlamına gelmez.** 31 Aralık 2026'da çalışma alanı Linux, Wine ve MetaEditor kurulu değil. TradingView Supercharts oturumunda Pine Editor erişilebilir değildi; giriş gerekmektedir. Pine kaynak kodu için gerçek derleme sonucu alınmadı. **Windows CI üzerinde gerçek MetaEditor derlemesi ise başarıyla tamamlandı (0 hata / 0 uyarı).**
+Bu dosya, Linux C++/mock testlerinden farklı olan gerçek platform doğrulamalarının kontrol listesidir. **Taşınabilir test başarısı gerçek MT5 veya Pine derleme başarısı anlamına gelmez.** 31 Aralık 2026'da çalışma alanı Linux, Wine ve MetaEditor kurulu değil. TradingView Supercharts oturumunda Pine Editor erişilebilir değildi; giriş gerekmektedir. O tarihte Pine kaynak kodu için gerçek derleme sonucu alınmadı; 1 Ocak 2027’de oturum açıldıktan sonra gerçek derleme ve dört H4 grafik smoke testi başarıyla doğrulandı. Intraday Bar Replay Basic plan nedeniyle engelli. **Windows CI üzerinde gerçek MetaEditor derlemesi ise başarıyla tamamlandı (0 hata / 0 uyarı).**
 
 ## A. Windows MetaEditor
 
@@ -56,7 +56,7 @@ Araç H4, Model=4, 2025.01.01–2026.12.30, 10.000 sanal USD, tek sembol, optimi
 
 ## C. Pine Editor
 
-[Güncel gerçek çoklu piyasa sonuçları, demo gözlem ve Pine erişim kaydı](MULTI_MARKET_VALIDATION.md).
+[Güncel gerçek çoklu piyasa sonuçları, demo gözlem ve Pine derleme/grafik kaydı](MULTI_MARKET_VALIDATION.md#tradingview-doğrulama-durumu). **1 Ocak 2027: gerçek Pine v6 derlemesi ve görsel smoke test geçti; Bar Replay ücretli plan engeline takıldı.**
 
 [Resmî Pine Editor kurulum](https://www.tradingview.com/support/solutions/43000711497-how-to-create-a-new-script/) ve [HTF verisi](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/).
 

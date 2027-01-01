@@ -46,14 +46,25 @@ Tüm dört raporda gerçek tick modeli ve günlüklerin tam okunması doğruland
 
 ## TradingView doğrulama durumu
 
-1 Ocak 2027: TradingView Supercharts → Products → Pine Editor bulundu, 114 satırlık GitHub Pine v6 dosyası editöre aktarıldı, grafik 4h yapıldı. `Add to chart` tıklaması giriş ekranını açtı; derleme sonucu üretmedi. Hesap oturumu ve gerçek derleyici sonucu olmadan başarılı denmedi. Kod yayımlanmadı, ücretli plan alınmadı. Kullanıcı oturumu açtıktan sonra Add to chart, hatalar/uyarılar ve panelin grafikte göründüğü kontrol edilmeli; [Pine kurulum](../TradingView/README.md). Bar replay ve teyitli HTF kontrolü ayrıca yapılmalıdır.
+**1 Ocak 2027 — gerçek derleme ve dört grafik smoke testi başarılı.** İlk oturumsuz denemede Add to chart giriş isteyip derleme üretmedi. Kullanıcı giriş yaptıktan sonra GitHub'daki 114 satırlık Pine v6 dosyası (kaynak commit `95113e48e1c42905d221f7fb3ab7990e3447c1a9`) önceki kaynak aynen kullanılarak editöre yapıştırıldı; Add to chart başarılı, grafiğe gösterge eklendi. Kullanıcıya özel `RiskTrend v0.8 | Research companion` betiği kaydedildi; yeni oturumda My scripts altında bulunup yeniden eklendi. Kod değişmedi, halka açık yayımlanmadı, hiçbir alarm/emir/broker bağlantısı oluşturulmadı, ücretli plan satın alınmadı.
+
+| TradingView sembolü | Ayar | Gözlenen sonuç |
+|---|---|---|
+| BATS:AAPL | H4 / D1 | SMA, destek/direnç, L üçgenleri ve 5 satırlı panel çizildi |
+| FX_IDC:EURUSD | H4 / D1 | SMA, destek/direnç, S üçgenleri ve panel çizildi; kayıtlı betik yeniden eklendi |
+| BITSTAMP:BTCUSD | H4 / D1 | SMA, destek/direnç, S üçgenleri ve panel çizildi |
+| TVC:USOIL | H4 / D1 | SMA, destek/direnç, S üçgenleri ve panel çizildi |
+
+Gözlemde dört grafikte derlemeyi engelleyen hata veya görünür runtime hatası yoktu; ayrı derleyici uyarı sayısı kaydı alınmadığından sıfır uyarı iddiası yoktur. DXY, BTC.D ve TOTAL3 değerleri panelde gösterildi, üç filtrenin varsayılanı Off kaldı. Son durumda EURUSD/H4 grafiği geri yüklendi ve özel düzeni kaydedildi; arayüz All changes saved gösterdi. Bu, görsel smoke testtir; MT5 emir yürütmesi, broker tick geçmişi veya kârlılık kanıtı değildir.
+
+**Bar Replay engeli:** TVC:USOIL/H4 grafiğinde geçmiş bar seçildiğinde TradingView, Basic plan için intraday bar replay'in yalnız yükseltilmiş planlarda bulunduğunu bildirdi. Ödeme yapılmadı; replay kapatıldı. Dinamik kapanmış HTF/pivot/aday davranışı testi bu nedenle tamamlanmadı. Kaynak kontrolünde HTF çağrısı `close[1]`, SMA[1], `time_close[1]` ve `lookahead_on` birlikteliğiyle önceki HTF mumu; sinyal koşulları `barstate.isconfirmed` ve pivotlar önceki bardan alınır. Statik inceleme ve görsel test, adım adım replay ile repaint olmadığını kanıtlamaz. [Pine kurulum](../TradingView/README.md).
 
 ## Sınırlamalar ve kalan iş
 
 - Tam dönem EURUSD'de 27 Mayıs 2025 gerçek tick verisi 599 dakika eksik: [orijinal kanıt](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131612305/artifacts/18397064927). Broker geçmişi tamamlanmadan tam dönem kabulü verilmez.
 - Kripto için erişilebilir demo broker + doğru sembol ve geçmiş tick verisi gerekir; mevcut demo investor hesabına gerçek işlem izni verilmez.
 - WTI gerçek tick kapsamı ancak seans örnekleri ve gerçek raporla kanıtlanabilir.
-- Sürekli gözlem/forward için kalıcı host ve gözlem süresi, TradingView için kullanıcı giriş oturumu gereklidir.
+- Sürekli gözlem/forward için kalıcı host ve gözlem süresi gerekir; Pine derleme/görsel kontrol geçti, H4 Bar Replay ücretsiz plan sınırlamasından dolayı tamamlanmadı.
 
 
 ## Seans örneklemesi son WTI sonucu
