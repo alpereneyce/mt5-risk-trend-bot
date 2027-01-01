@@ -6,14 +6,17 @@ function AssertBlocker($r,[string]$Expected) {
     if ([string]$actual -ne $Expected) {throw "Incorrect readiness classification: expected $Expected, got $actual"}
 }
 AssertBlocker $null "blocked_readiness_script_not_executed"
-$r=@{account_present=0;demo_account=0;connected=0;live_trading_allowed=0;eurusd_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
+$r=@{account_present=0;demo_account=0;connected=0;live_trading_allowed=0;chart_symbol="EURUSD";allowed_chart=1;symbol_selected=1;history_samples_attempted=0;d1_warmup_bars=-1;h4_start_sample_bars=-1;h4_end_sample_bars=-1;start_minute_ticks=-1;end_minute_ticks=-1}
 AssertBlocker $r "blocked_no_demo_account"
 $r.account_present=1;AssertBlocker $r "blocked_unsafe_account_or_live_permission"
 $r.demo_account=1;AssertBlocker $r "blocked_broker_disconnected"
-$r.connected=1;$r.symbol_selected=0;AssertBlocker $r "blocked_eurusd_unavailable"
+$r.connected=1;$r.symbol_selected=0;AssertBlocker $r "blocked_symbol_unavailable"
 $r.symbol_selected=1;AssertBlocker $r "blocked_history_samples"
 $r.history_samples_attempted=1;$r.d1_warmup_bars=202;$r.h4_start_sample_bars=1;$r.h4_end_sample_bars=1;AssertBlocker $r "blocked_real_tick_samples"
 $r.start_minute_ticks=1;$r.end_minute_ticks=1;AssertBlocker $r ""
+$r.chart_symbol="GBPUSD";AssertBlocker $r "blocked_symbol_unavailable"
+if (!(Get-Mt5ReadinessChecks $r "GBPUSD").symbol_available) {throw "Exact market identity failed"}
+$r.chart_symbol="EURUSD"
 $r.live_trading_allowed=1;AssertBlocker $r "blocked_unsafe_account_or_live_permission"
 if ((Get-Mt5ExitHex -1000012353) -ne "0xC46505BF") {throw "Exit conversion wrong"}
 # Exercise a >256 KiB journal, appended-only isolation, real model and explicit fallback.
@@ -37,6 +40,8 @@ $event=Get-Mt5FallbackEvent "Core 01 EURUSD : 2025.01.01 00:00 - 2026.12.30 00:0
 if (!$event -or $event.scope -ne "interval_minutes" -or $event.to -ne "2026.12.30" -or $event.minutes -ne 23 -or $event.kind -ne "absent") {throw "Interval fallback parsing failed"}
 $event=Get-Mt5FallbackEvent "EURUSD : 2025.01.02 23:59 - no real ticks within a day"
 if (!$event -or $event.scope -ne "whole_day" -or $event.kind -ne "absent") {throw "Whole day parsing failed"}
+$event=Get-Mt5FallbackEvent "XAUUSD : 2025.01.02 23:59 - no real ticks within a day"
+if (!$event -or $event.symbol -ne "XAUUSD") {throw "Market-specific fallback missing"}
 if (Get-Mt5FallbackEvent "private login 987654 real ticks absent for 2 minutes") {throw "Unscoped data must not escape"}
 if ((Get-Mt5TestWindow "2025.01.01" "2026.12.30").scope -ne "full_period") {throw "Full scope wrong"}
 if ((Get-Mt5TestWindow "2026.01.01" "2026.12.30").scope -ne "diagnostic_subset") {throw "Subset scope wrong"}

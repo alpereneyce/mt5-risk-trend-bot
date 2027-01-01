@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Terminal,
     [Parameter(Mandatory=$true)][string]$Probe,
+    [ValidateSet("EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC",IgnoreCase=$false)][string]$Symbol="EURUSD",
     [string]$OutputDirectory=(Join-Path $PWD "native-tester-output"),
     [switch]$DisposableCi,
     [switch]$UseDemoSecrets
@@ -15,7 +16,7 @@ if (Get-Process terminal64 -ErrorAction SilentlyContinue) { throw "Close termina
 if ($DisposableCi -and ($env:GITHUB_ACTIONS -ne "true" -or !$env:RUNNER_TEMP -or !$root.StartsWith($env:RUNNER_TEMP+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase))) {throw "Plain startup probe only in a fresh Actions installation."}
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $out=(Resolve-Path -LiteralPath $OutputDirectory).Path
-$result=[ordered]@{schema=3;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
+$result=[ordered]@{schema=4;symbol=$Symbol;generated_utc=$null;terminal_identity=(Get-Mt5TerminalIdentity $terminal);demo_secret_fields_supplied=[bool]$UseDemoSecrets;runner_user_interactive=[Environment]::UserInteractive;runner_session_id=(Get-Process -Id $PID).SessionId;terminal_signature=(Get-AuthenticodeSignature -FilePath $terminal).Status.ToString();portable_library=(Test-Path (Join-Path $root "MQL5\Include\Trade\Trade.mqh"));plain_start=$null;minimal_config_start=$null;readiness_launch=$null;readiness=$null}
 $tag="RiskTrendProbe-"+[Guid]::NewGuid().ToString("N")
 $scriptDirectory=Join-Path $root "MQL5\Scripts\$tag"
 $readinessPath=Join-Path $root "MQL5\Files\RiskTrend\tester-readiness.json"
@@ -44,7 +45,7 @@ $common
 $base
 [StartUp]
 Script=$tag\TesterReadiness
-Symbol=EURUSD
+Symbol=$Symbol
 Period=H4
 ShutdownTerminal=1
 "@ | Set-Content -LiteralPath $config -Encoding Unicode
@@ -52,10 +53,11 @@ ShutdownTerminal=1
     if (Test-Path -LiteralPath $readinessPath) {
         $r=Get-Content -LiteralPath $readinessPath -Raw | ConvertFrom-Json
         # Copy only fixed numeric fields, no paths/account names/extra fields.
-        $fields=@("schema","connected","account_present","demo_account","live_trading_allowed","eurusd_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error","history_rounds","d1_prime_bars","h4_prime_bars","d1_first_date","h4_first_date","server_first_date")
+        $fields=@("schema","connected","account_present","demo_account","live_trading_allowed","allowed_chart","symbol_selected","d1_cache_synchronized","h4_cache_synchronized","d1_cached_bars","h4_cached_bars","history_samples_attempted","d1_warmup_bars","d1_error","h4_start_sample_bars","h4_start_error","h4_end_sample_bars","h4_end_error","start_minute_ticks","start_ticks_error","end_minute_ticks","end_ticks_error","history_rounds","d1_prime_bars","h4_prime_bars","d1_first_date","h4_first_date","server_first_date")
         $safe=[ordered]@{}
         foreach ($field in $fields) { if ($null -eq $r.$field -or $r.$field -isnot [ValueType]) {throw "Invalid readiness schema."};$safe[$field]=[long]$r.$field }
-        if ($safe.schema -ne 3) {throw "Invalid readiness schema."}
+        if ($safe.schema -ne 4 -or $r.chart_symbol -cnotin @("","EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD","USOIL","SP500","USTEC")) {throw "Invalid readiness schema."}
+        $safe.chart_symbol=[string]$r.chart_symbol
         $result.readiness=$safe
     }
 } finally {

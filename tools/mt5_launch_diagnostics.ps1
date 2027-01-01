@@ -36,32 +36,32 @@ function Get-Mt5LogFiles([string]$Root) {
     }
     return $found
 }
-# Allow-list the historical EURUSD date and integer fields of documented tester notices.
+# Allow-list the historical allow-listed symbol, date and integer fields of documented tester notices.
 # Never include the journal timestamp, broker/account/host names, or any raw line.
 function Get-Mt5FallbackEvent([string]$Line) {
     $date='[0-9]{4}\.[0-9]{2}\.[0-9]{2}'
     $time='[0-9]{2}:[0-9]{2}(?::[0-9]{2})?'
-    $prefix='(?i)\bEURUSD\s*:\s*'
+    $prefix='(?i)\b(?<symbol>EURUSD|GBPUSD|XAUUSD|BTCUSD|US500|XTIUSD|USOIL|SP500|USTEC)\s*:\s*'
     $interval=[regex]::Match($Line,$prefix+"(?<from>$date) $time\s*-\s*(?<to>$date) $time\s+real ticks (?<kind>absent|discarded) for (?<count>[0-9]{1,9}) minutes? (?:of|out of) (?<total>[0-9]{1,9}) total minute bars")
     if ($interval.Success) {
         $count=[long]$interval.Groups["count"].Value;$total=[long]$interval.Groups["total"].Value
         if ($total -le 0 -or $count -gt $total) {return $null}
-        return [ordered]@{scope="interval_minutes";kind=$interval.Groups["kind"].Value.ToLowerInvariant();from=$interval.Groups["from"].Value;to=$interval.Groups["to"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
+        return [ordered]@{scope="interval_minutes";symbol=$interval.Groups["symbol"].Value.ToUpperInvariant();kind=$interval.Groups["kind"].Value.ToLowerInvariant();from=$interval.Groups["from"].Value;to=$interval.Groups["to"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
     }
     $days=[regex]::Match($Line,$prefix+"(?<from>$date) $time\s*-\s*(?<to>$date) $time\s+real ticks (?<kind>absent|discarded) for (?<days>[0-9]{1,5}) whole days?")
     if ($days.Success) {
-        return [ordered]@{scope="interval_days";kind=$days.Groups["kind"].Value.ToLowerInvariant();from=$days.Groups["from"].Value;to=$days.Groups["to"].Value;minutes=$null;total_minutes=$null;whole_days=[int]$days.Groups["days"].Value}
+        return [ordered]@{scope="interval_days";symbol=$days.Groups["symbol"].Value.ToUpperInvariant();kind=$days.Groups["kind"].Value.ToLowerInvariant();from=$days.Groups["from"].Value;to=$days.Groups["to"].Value;minutes=$null;total_minutes=$null;whole_days=[int]$days.Groups["days"].Value}
     }
     $day=[regex]::Match($Line,$prefix+"(?<day>$date) $time\s*-\s*real ticks (?<kind>absent|discarded) for (?<count>[0-9]{1,4}) minutes? (?:of|out of) (?<total>[0-9]{1,4}) total minute bars within a day")
     if ($day.Success) {
         $count=[int]$day.Groups["count"].Value;$total=[int]$day.Groups["total"].Value
         if ($total -le 0 -or $total -gt 1440 -or $count -gt $total) {return $null}
-        return [ordered]@{scope="day_minutes";kind=$day.Groups["kind"].Value.ToLowerInvariant();from=$day.Groups["day"].Value;to=$day.Groups["day"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
+        return [ordered]@{scope="day_minutes";symbol=$day.Groups["symbol"].Value.ToUpperInvariant();kind=$day.Groups["kind"].Value.ToLowerInvariant();from=$day.Groups["day"].Value;to=$day.Groups["day"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
     }
     $whole=[regex]::Match($Line,$prefix+"(?<day>$date) $time\s*-\s*(?<kind>no real ticks|all (?:the )?real ticks discarded) within a day")
     if ($whole.Success) {
         $kind=if ($whole.Groups["kind"].Value -match '^no') {"absent"} else {"discarded"}
-        return [ordered]@{scope="whole_day";kind=$kind;from=$whole.Groups["day"].Value;to=$whole.Groups["day"].Value;minutes=$null;total_minutes=$null;whole_days=1}
+        return [ordered]@{scope="whole_day";symbol=$whole.Groups["symbol"].Value.ToUpperInvariant();kind=$kind;from=$whole.Groups["day"].Value;to=$whole.Groups["day"].Value;minutes=$null;total_minutes=$null;whole_days=1}
     }
     return $null
 }

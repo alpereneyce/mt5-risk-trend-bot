@@ -6,6 +6,7 @@ matched report, not a profitability verdict or proof of full real-tick coverage.
 import argparse
 import hashlib
 import json
+import math
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -33,6 +34,60 @@ def numeric(value):
     v=re.sub(r"[\s,\u00a0]","",value)
     return int(v) if re.fullmatch(r"\d+",v) else None
 
+# MT5 English report numeric fields only. No free-text cells are published.
+MONEY_FIELDS = {
+    "initial deposit": "initial_deposit_usd",
+    "total net profit": "net_profit_usd",
+    "gross profit": "gross_profit_usd",
+    "gross loss": "gross_loss_usd",
+    "profit factor": "profit_factor",
+    "recovery factor": "recovery_factor",
+    "sharpe ratio": "sharpe_ratio",
+    "expected payoff": "expected_payoff_usd",
+}
+PERCENT_FIELDS = {
+    "equity drawdown relative": "equity_drawdown_relative_pct",
+    "balance drawdown relative": "balance_drawdown_relative_pct",
+    "profit trades (% of total)": "win_rate_pct",
+}
+def decimal(value):
+    # English decimal dot and optional thousands spaces/commas; reject arbitrary text.
+    v=value.strip().replace("\u2212","-")
+    if not re.fullmatch(r"[+-]?(?:\d+|\d{1,3}(?:[ ,]\d{3})+)(?:\.\d+)?",v):
+        return None
+    try:
+        n=float(re.sub(r"[ ,]","",v))
+        return n if math.isfinite(n) and abs(n)<=1e12 else None
+    except (ValueError, OverflowError):
+        return None
+
+def percentage(value):
+    # Exact full-cell numeric formats: "2.50% (250.00)" or "12 (25.00%)".
+    formats = (r"([0-9]+(?:\.[0-9]+)?)\s*%(?:\s*\([+-]?[0-9 ,.]+\))?",
+               r"[+-]?[0-9 ,.]+\s*\(([0-9]+(?:\.[0-9]+)?)\s*%\)")
+    for fmt in formats:
+        match=re.fullmatch(fmt,value.strip())
+        if match:
+            n=decimal(match.group(1))
+            return n if n is not None and n>=0 else None
+    return None
+
+def performance(fields, trades):
+    result={name:decimal(fields.get(label,"")) for label,name in MONEY_FIELDS.items()}
+    result.update({name:percentage(fields.get(label,"")) for label,name in PERCENT_FIELDS.items()})
+    deposit=result["initial_deposit_usd"]
+    profit=result["net_profit_usd"]
+    # This runner configures a USD 10,000 virtual deposit. Do not infer from
+    # unrelated report values if the deposit is missing or different.
+    result["return_pct"]=round(profit*100/deposit,4) if deposit==10000 and profit is not None else None
+    if result["win_rate_pct"] is not None and result["win_rate_pct"]>100:
+        result["win_rate_pct"]=None
+    required=("initial_deposit_usd","net_profit_usd","gross_profit_usd","gross_loss_usd",
+              "equity_drawdown_relative_pct","win_rate_pct","return_pct")
+    return {"summary_available":all(result[k] is not None for k in required) and trades is not None and deposit==10000,
+            "metrics":result, "sufficient_trade_sample":trades is not None and trades>=30,
+            "interpretation":"descriptive_only_not_profitability_or_risk_limit_certification"}
+
 def verify(path, symbol, from_date, to_date):
     raw=Path(path).read_bytes()
     encoded="utf-16" if raw.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig"
@@ -42,7 +97,7 @@ def verify(path, symbol, from_date, to_date):
     for row in parser.rows:
         for i,cell in enumerate(row[:-1]):
             label=cell.rstrip(":").lower()
-            if label in ("expert","symbol","period","history quality","bars","ticks","total trades","model"):
+            if label in ("expert","symbol","period","history quality","bars","ticks","total trades","model") or label in MONEY_FIELDS or label in PERCENT_FIELDS:
                 # MT5 report cells may have empty spacer cells.
                 nxt=next((x for x in row[i+1:] if x),"")
                 fields.setdefault(label,nxt)
@@ -63,7 +118,7 @@ def verify(path, symbol, from_date, to_date):
     }
     return {"schema":1,"sha256":hashlib.sha256(raw).hexdigest(),"checks":checks,
             "matched_report":all(checks.values()),"history_quality_percent":quality,
-            "bars":bars,"ticks":ticks,"total_trades":trades,
+            "bars":bars,"ticks":ticks,"total_trades":trades,"performance":performance(fields,trades),
             "report_explicit_real_tick_model":bool(re.search(r"every tick based on real ticks",fields.get("model",""),re.I))}
 def main():
     p=argparse.ArgumentParser()

@@ -26,14 +26,14 @@ Password=$password
 KeepPrivate=0
 "@
 }
-function Get-Mt5ReadinessChecks($Readiness) {
+function Get-Mt5ReadinessChecks($Readiness,[string]$ExpectedSymbol="EURUSD") {
     $r=$Readiness
-    $checks=[ordered]@{terminal_script_executed=($null -ne $r);demo_account=$false;connected=$false;live_trading_disabled=$false;eurusd_available=$false;d1_warmup=$false;h4_samples=$false;real_tick_samples=$false}
+    $checks=[ordered]@{terminal_script_executed=($null -ne $r);demo_account=$false;connected=$false;live_trading_disabled=$false;symbol_available=$false;d1_warmup=$false;h4_samples=$false;real_tick_samples=$false}
     if ($r) {
         $checks.demo_account=($r.account_present -eq 1 -and $r.demo_account -eq 1)
         $checks.connected=($r.connected -eq 1)
         $checks.live_trading_disabled=($r.live_trading_allowed -eq 0)
-        $checks.eurusd_available=($r.eurusd_chart -eq 1 -and $r.symbol_selected -eq 1)
+        $checks.symbol_available=($r.allowed_chart -eq 1 -and $r.chart_symbol -ceq $ExpectedSymbol -and $r.symbol_selected -eq 1)
         $checks.d1_warmup=($r.history_samples_attempted -eq 1 -and $r.d1_warmup_bars -ge 202)
         $checks.h4_samples=($r.history_samples_attempted -eq 1 -and $r.h4_start_sample_bars -gt 0 -and $r.h4_end_sample_bars -gt 0)
         $checks.real_tick_samples=($r.history_samples_attempted -eq 1 -and $r.start_minute_ticks -gt 0 -and $r.end_minute_ticks -gt 0)
@@ -45,7 +45,7 @@ function Get-Mt5ReadinessBlocker($Readiness,$Checks) {
     if (!$Checks.live_trading_disabled -or ($Readiness.account_present -eq 1 -and !$Checks.demo_account)) {return "blocked_unsafe_account_or_live_permission"}
     if ($Readiness.account_present -ne 1) {return "blocked_no_demo_account"}
     if (!$Checks.connected) {return "blocked_broker_disconnected"}
-    if (!$Checks.eurusd_available) {return "blocked_eurusd_unavailable"}
+    if (!$Checks.symbol_available) {return "blocked_symbol_unavailable"}
     if (!$Checks.d1_warmup -or !$Checks.h4_samples) {return "blocked_history_samples"}
     if (!$Checks.real_tick_samples) {return "blocked_real_tick_samples"}
     return $null

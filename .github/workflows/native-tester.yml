@@ -6,6 +6,19 @@ on:
         description: "Use isolated demo investor credentials from Actions secrets (never real account)"
         type: boolean
         default: false
+      market_suite:
+        description: "Test six representative markets separately (not a portfolio test)"
+        type: boolean
+        default: false
+      single_symbol:
+        description: "Exact broker symbol for single-market run"
+        type: choice
+        options: [EURUSD, GBPUSD, XAUUSD, BTCUSD, US500, XTIUSD, USOIL, SP500, USTEC]
+        default: EURUSD
+      observe_demo:
+        description: "Also run a 110-second read-only EURUSD demo EA monitor (no orders)"
+        type: boolean
+        default: false
       test_from:
         description: "Start date yyyy.MM.dd (full audit default; verified subset 2025.05.28)"
         type: string
@@ -18,8 +31,12 @@ permissions:
   contents: read
 jobs:
   broker-tester:
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: ${{ fromJSON(inputs.market_suite && '["EURUSD","GBPUSD","XAUUSD","BTCUSD","US500","XTIUSD"]' || format('["{0}"]', inputs.single_symbol)) }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install official signed MT5 in isolated runner (no login credentials)
@@ -33,39 +50,50 @@ jobs:
       - name: Retain verified native compile outputs
         uses: actions/upload-artifact@v4
         with:
-          name: native-tester-builds
+          name: native-tester-builds-${{ matrix.symbol }}
           path: |
             native-compile-output/compile.log
             native-compile-output/RiskTrend.ex5
             native-readiness-build/compile.log
             native-readiness-build/TesterReadiness.ex5
-      - name: Diagnose terminal startup and demo EURUSD data readiness
+      - name: Diagnose terminal startup and selected demo market data readiness
         shell: pwsh
         env:
+          MT5_TEST_SYMBOL: ${{ matrix.symbol }}
           MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
           MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
           MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
         run: |
           Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
           $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
-          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi -UseDemoSecrets:$useSecrets
+          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -Symbol $env:MT5_TEST_SYMBOL
       - name: Run real tick Strategy Tester (must produce matching report)
         shell: pwsh
         env:
           MT5_TEST_FROM: ${{ inputs.test_from }}
           MT5_TEST_TO: ${{ inputs.test_to }}
+          MT5_TEST_SYMBOL: ${{ matrix.symbol }}
           MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
           MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
           MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
         run: |
           $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
-          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -TimeoutSeconds 900 -TestFrom $env:MT5_TEST_FROM -TestTo $env:MT5_TEST_TO
+          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -TimeoutSeconds 900 -TestFrom $env:MT5_TEST_FROM -TestTo $env:MT5_TEST_TO -Symbol $env:MT5_TEST_SYMBOL
+      - name: Observe real EA on read-only demo chart (no live orders)
+        if: ${{ always() && inputs.observe_demo && inputs.use_demo_secrets && matrix.symbol == 'EURUSD' && github.ref == 'refs/heads/main' }}
+        shell: pwsh
+        env:
+          MT5_DEMO_LOGIN: ${{ secrets.MT5_DEMO_LOGIN }}
+          MT5_DEMO_SERVER: ${{ secrets.MT5_DEMO_SERVER }}
+          MT5_DEMO_INVESTOR_PASSWORD: ${{ secrets.MT5_DEMO_INVESTOR_PASSWORD }}
+        run: ./tools/observe_demo_ea.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -UseDemoSecrets
       - name: Retain only sanitized evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: strategy-tester-attempt
+          name: strategy-tester-attempt-${{ matrix.symbol }}
           path: |
             native-tester-output/startup-diagnostics.json
             native-tester-output/status.json
+            native-tester-output/demo-observation.json
           if-no-files-found: error

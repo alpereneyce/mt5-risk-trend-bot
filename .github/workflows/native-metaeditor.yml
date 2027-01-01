@@ -32,12 +32,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1","tools/install_monitor_task.ps1","tools/heartbeat_reader.ps1","tests/heartbeat_reader_test.ps1","tools/mt5_readiness.ps1","tools/mt5_launch_diagnostics.ps1","tools/probe_mt5_startup.ps1","tools/install_mt5_ci.ps1","tests/mt5_readiness_test.ps1")) {
+          foreach ($script in @("tools/run_mt5_tester.ps1","tools/observe_demo_ea.ps1","tools/monitor_mt5.ps1","tools/install_monitor_task.ps1","tools/heartbeat_reader.ps1","tests/heartbeat_reader_test.ps1","tools/mt5_readiness.ps1","tools/mt5_launch_diagnostics.ps1","tools/probe_mt5_startup.ps1","tools/install_mt5_ci.ps1","tests/mt5_readiness_test.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path,[ref]$tokens,[ref]$errors) | Out-Null
             if ($errors.Count) { throw ($errors -join "; ") }
           }
+          ./tools/compile_metaeditor.ps1 -Editor $env:MT5_EDITOR -Mql5Directory $env:MT5_MQL5 -Program TesterReadiness -OutputDirectory native-readiness-build
           # This runner is disposable, no account or user terminal. Stop only our installation.
           Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
           # In an isolated CI runner with MT5 stopped, monitor must return code 2 (not healthy).

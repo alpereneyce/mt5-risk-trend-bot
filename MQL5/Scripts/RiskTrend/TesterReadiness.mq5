@@ -21,7 +21,8 @@ void OnStart()
    bool demo=hasAccount && AccountInfoInteger(ACCOUNT_TRADE_MODE)==ACCOUNT_TRADE_MODE_DEMO;
    bool tradingAllowed=(bool)TerminalInfoInteger(TERMINAL_TRADE_ALLOWED);
    string symbol=_Symbol;
-   bool exact=(symbol=="EURUSD");
+   bool exact=(symbol=="EURUSD" || symbol=="GBPUSD" || symbol=="XAUUSD" || symbol=="BTCUSD" ||
+               symbol=="US500" || symbol=="XTIUSD" || symbol=="USOIL" || symbol=="SP500" || symbol=="USTEC");
    int d1=-1,h4Start=-1,h4End=-1,tickStart=-1,tickEnd=-1;
    int d1Err=0,h4StartErr=0,h4EndErr=0,tickStartErr=0,tickEndErr=0;
    bool selected=false,d1Sync=false,h4Sync=false,historyAttempted=false;
@@ -99,7 +100,7 @@ void OnStart()
    tradingAllowed=(bool)TerminalInfoInteger(TERMINAL_TRADE_ALLOWED);
    int f=FileOpen("RiskTrend\\tester-readiness.json",FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(f==INVALID_HANDLE) { Print("RiskTrend readiness output could not be opened");return; }
-   string json=StringFormat("{\"schema\":3,\"connected\":%d,\"account_present\":%d,\"demo_account\":%d,\"live_trading_allowed\":%d,\"eurusd_chart\":%d,\"symbol_selected\":%d,\"d1_cache_synchronized\":%d,\"h4_cache_synchronized\":%d,\"d1_cached_bars\":%I64d,\"h4_cached_bars\":%I64d,\"history_samples_attempted\":%d,\"d1_warmup_bars\":%d,\"d1_error\":%d,\"h4_start_sample_bars\":%d,\"h4_start_error\":%d,\"h4_end_sample_bars\":%d,\"h4_end_error\":%d,\"start_minute_ticks\":%d,\"start_ticks_error\":%d,\"end_minute_ticks\":%d,\"end_ticks_error\":%d,\"history_rounds\":%d,\"d1_prime_bars\":%d,\"h4_prime_bars\":%d,\"d1_first_date\":%I64d,\"h4_first_date\":%I64d,\"server_first_date\":%I64d}",
-         (int)connected,(int)hasAccount,(int)demo,(int)tradingAllowed,(int)exact,(int)selected,(int)d1Sync,(int)h4Sync,d1Cached,h4Cached,(int)historyAttempted,d1,d1Err,h4Start,h4StartErr,h4End,h4EndErr,tickStart,tickStartErr,tickEnd,tickEndErr,historyRounds,d1Primed,h4Primed,d1FirstDate,h4FirstDate,serverFirstDate);
+   string json=StringFormat("{\"schema\":4,\"chart_symbol\":\"%s\",\"connected\":%d,\"account_present\":%d,\"demo_account\":%d,\"live_trading_allowed\":%d,\"allowed_chart\":%d,\"symbol_selected\":%d,\"d1_cache_synchronized\":%d,\"h4_cache_synchronized\":%d,\"d1_cached_bars\":%I64d,\"h4_cached_bars\":%I64d,\"history_samples_attempted\":%d,\"d1_warmup_bars\":%d,\"d1_error\":%d,\"h4_start_sample_bars\":%d,\"h4_start_error\":%d,\"h4_end_sample_bars\":%d,\"h4_end_error\":%d,\"start_minute_ticks\":%d,\"start_ticks_error\":%d,\"end_minute_ticks\":%d,\"end_ticks_error\":%d,\"history_rounds\":%d,\"d1_prime_bars\":%d,\"h4_prime_bars\":%d,\"d1_first_date\":%I64d,\"h4_first_date\":%I64d,\"server_first_date\":%I64d}",
+         exact?symbol:"",(int)connected,(int)hasAccount,(int)demo,(int)tradingAllowed,(int)exact,(int)selected,(int)d1Sync,(int)h4Sync,d1Cached,h4Cached,(int)historyAttempted,d1,d1Err,h4Start,h4StartErr,h4End,h4EndErr,tickStart,tickStartErr,tickEnd,tickEndErr,historyRounds,d1Primed,h4Primed,d1FirstDate,h4FirstDate,serverFirstDate);
    FileWriteString(f,json);FileClose(f);
 }
