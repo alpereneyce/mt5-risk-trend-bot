@@ -1,0 +1,52 @@
+# Pure readiness gates and optional demo-only credentials (never print credential values).
+function Get-Mt5TerminalIdentity([string]$Terminal) {
+    $hash=[Security.Cryptography.SHA256]::Create()
+    try {
+        $text=$Terminal.ToLowerInvariant()+"|"+(Get-FileHash -LiteralPath $Terminal -Algorithm SHA256).Hash
+        return [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace("-","")
+    } finally {$hash.Dispose()}
+}
+function Get-Mt5BrokerCommon([bool]$UseDemoSecrets) {
+    if (!$UseDemoSecrets) { return "" }
+    if ($env:GITHUB_ACTIONS -ne "true" -or $env:GITHUB_EVENT_NAME -ne "workflow_dispatch" -or $env:GITHUB_REF -ne "refs/heads/main") {
+        throw "Demo credentials may only be supplied to a manually dispatched main-branch Actions run."
+    }
+    $login=$env:MT5_DEMO_LOGIN;$server=$env:MT5_DEMO_SERVER;$password=$env:MT5_DEMO_INVESTOR_PASSWORD
+    if ($login -notmatch '^[1-9][0-9]{0,17}$' -or $server -notmatch '^[A-Za-z0-9.-]+(:[0-9]{1,5})?$' -or
+        [string]::IsNullOrWhiteSpace($password) -or $password -match '[\r\n\x00]' -or $password.Trim() -ne $password) {
+        throw "Missing or invalid demo-only Actions secrets (values are not printed)."
+    }
+    # Only an operator-provided read-only investor password for an isolated DEMO account.
+    # No cert secrets, no live order permission, no saved password.
+    return @"
+[Common]
+Login=$login
+Server=$server
+Password=$password
+KeepPrivate=0
+"@
+}
+function Get-Mt5ReadinessChecks($Readiness) {
+    $r=$Readiness
+    $checks=[ordered]@{terminal_script_executed=($null -ne $r);demo_account=$false;connected=$false;live_trading_disabled=$false;eurusd_available=$false;d1_warmup=$false;h4_samples=$false;real_tick_samples=$false}
+    if ($r) {
+        $checks.demo_account=($r.account_present -eq 1 -and $r.demo_account -eq 1)
+        $checks.connected=($r.connected -eq 1)
+        $checks.live_trading_disabled=($r.live_trading_allowed -eq 0)
+        $checks.eurusd_available=($r.eurusd_chart -eq 1 -and $r.symbol_selected -eq 1)
+        $checks.d1_warmup=($r.history_samples_attempted -eq 1 -and $r.d1_warmup_bars -ge 202)
+        $checks.h4_samples=($r.history_samples_attempted -eq 1 -and $r.h4_start_sample_bars -gt 0 -and $r.h4_end_sample_bars -gt 0)
+        $checks.real_tick_samples=($r.history_samples_attempted -eq 1 -and $r.start_minute_ticks -gt 0 -and $r.end_minute_ticks -gt 0)
+    }
+    return $checks
+}
+function Get-Mt5ReadinessBlocker($Readiness,$Checks) {
+    if (!$Checks.terminal_script_executed) {return "blocked_readiness_script_not_executed"}
+    if (!$Checks.live_trading_disabled -or ($Readiness.account_present -eq 1 -and !$Checks.demo_account)) {return "blocked_unsafe_account_or_live_permission"}
+    if ($Readiness.account_present -ne 1) {return "blocked_no_demo_account"}
+    if (!$Checks.connected) {return "blocked_broker_disconnected"}
+    if (!$Checks.eurusd_available) {return "blocked_eurusd_unavailable"}
+    if (!$Checks.d1_warmup -or !$Checks.h4_samples) {return "blocked_history_samples"}
+    if (!$Checks.real_tick_samples) {return "blocked_real_tick_samples"}
+    return $null
+}

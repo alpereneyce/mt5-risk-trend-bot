@@ -32,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1","tools/install_monitor_task.ps1","tools/heartbeat_reader.ps1","tests/heartbeat_reader_test.ps1")) {
+          foreach ($script in @("tools/run_mt5_tester.ps1","tools/monitor_mt5.ps1","tools/install_monitor_task.ps1","tools/heartbeat_reader.ps1","tests/heartbeat_reader_test.ps1","tools/mt5_readiness.ps1","tools/mt5_launch_diagnostics.ps1","tools/probe_mt5_startup.ps1","tools/install_mt5_ci.ps1","tests/mt5_readiness_test.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path,[ref]$tokens,[ref]$errors) | Out-Null
@@ -51,5 +51,6 @@ jobs:
             throw "Health monitor did not fail closed in the stopped-terminal smoke test."
           }
           ./tests/heartbeat_reader_test.ps1
+          ./tests/mt5_readiness_test.ps1
           ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -WhatIf
           Write-Output "PASS: monitor reported stopped terminal and task preview made no changes."

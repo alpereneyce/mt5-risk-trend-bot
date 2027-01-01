@@ -1,6 +1,11 @@
 name: Native broker Strategy Tester (explicit verification)
 on:
   workflow_dispatch:
+    inputs:
+      use_demo_secrets:
+        description: "Use isolated demo investor credentials from Actions secrets (never real account)"
+        type: boolean
+        default: false
   push:
     branches: [tester-diagnosis-v09]
 permissions:
@@ -30,12 +35,23 @@ jobs:
             native-readiness-build/TesterReadiness.ex5
       - name: Diagnose terminal startup and demo EURUSD data readiness
         shell: pwsh
+        env:
+          MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
+          MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
+          MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
         run: |
           Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
-          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi
+          $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
+          ./tools/probe_mt5_startup.ps1 -Terminal $env:MT5_TERMINAL -Probe native-readiness-build/TesterReadiness.ex5 -DisposableCi -UseDemoSecrets:$useSecrets
       - name: Run real tick Strategy Tester (must produce matching report)
         shell: pwsh
-        run: ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi
+        env:
+          MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
+          MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
+          MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
+        run: |
+          $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
+          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets
       - name: Retain only sanitized evidence
         if: always()
         uses: actions/upload-artifact@v4
