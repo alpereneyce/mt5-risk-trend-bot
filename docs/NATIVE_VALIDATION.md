@@ -39,7 +39,7 @@ Gerçek broker hesabı değil, **yalnızca Strategy Tester veya demo**. Önce `I
 
 Araç H4, Model=4, 2025.01.01–2026.12.30, 10.000 sanal USD, tek sembol, optimizasyon kapalı, yalnız yerel ajan ve tester içi giriş izni kullanır. Demo bağlantısı ve örnek veri kapılarını geçmeden başlamaz. Geçerli rapor olmadan iş akışı başarısız kalır. Raporun İngilizce HTML formatı, kesin tarih ve model kanıtı ile kalite alanları kontrol edilir. Rapor doğrulansa dahi maliyetler, sonuçlar, risk limitleri ve Journal ayrıca elle incelenmelidir. Hesap bilgileri içerebilecek yerel rapor/günlükleri paylaşma.
 
-**Güncel sonuç (1 Ocak 2027):** [Başarılı Actions koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131911880), EURUSD/H4, 2025.05.28–2026.12.30; gerçek HTML raporu, %100 history quality, 63.654.341 tick, 48 simüle işlem, sıfır fallback bildirimi. Yerel tekrar için yukarıdaki son komuta `-TestFrom "2025.05.28" -TestTo "2026.12.30"` ekle. GitHub'da manuel test girdilerine aynı tarihleri ver. Tam varsayılan pencere (2025.01.01–2026.12.30) 2025.05.27 günü broker geçmişinde 599 dakika gerçek tick yokluğu nedeniyle hâlâ katı kabulden geçmez. [Kanıt ve kullanım](MT5_TESTER_DIAGNOSIS.md). Doğrulanmış rapor performans veya canlı işlem onayı değildir.
+**Güncel sonuç (1 Ocak 2027):** [Başarılı Actions koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131911880), EURUSD/H4, 2025.05.28–2026.12.30; gerçek HTML raporu, %100 history quality, 63.654.341 tick, 48 simüle işlem, sıfır fallback bildirimi. Yerel tekrar için yukarıdaki hazırlık betiği ve son tester komutuna aynı `-TestFrom "2025.05.28" -TestTo "2026.12.30"` ekle; yeni sürüm hazırlık sembolü ve tarih aralığının eşleşmesini zorunlu tutar. GitHub'da manuel test girdilerine aynı tarihleri ver. Tam varsayılan pencere (2025.01.01–2026.12.30) 2025.05.27 günü broker geçmişinde 599 dakika gerçek tick yokluğu nedeniyle hâlâ katı kabulden geçmez. [Kanıt ve kullanım](MT5_TESTER_DIAGNOSIS.md). Doğrulanmış rapor performans veya canlı işlem onayı değildir.
 
 **Tarihsel kayıt (eski iş akışı):**
 
@@ -55,6 +55,8 @@ Araç H4, Model=4, 2025.01.01–2026.12.30, 10.000 sanal USD, tek sembol, optimi
 - [Taşınabilir test koşusu](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757714) başarılı, 79 sentetik EA senaryosu/308 assertion.
 
 ## C. Pine Editor
+
+[Güncel gerçek çoklu piyasa sonuçları, demo gözlem ve Pine erişim kaydı](MULTI_MARKET_VALIDATION.md).
 
 [Resmî Pine Editor kurulum](https://www.tradingview.com/support/solutions/43000711497-how-to-create-a-new-script/) ve [HTF verisi](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/).
 

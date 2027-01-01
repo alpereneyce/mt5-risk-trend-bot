@@ -43,15 +43,21 @@ jobs:
           Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MT5_TERMINAL } | Stop-Process -Force
           # In an isolated CI runner with MT5 stopped, monitor must return code 2 (not healthy).
           $health = Join-Path $env:RUNNER_TEMP "risktrend-health.json"
+          $history = Join-Path $env:RUNNER_TEMP "risktrend-demo-history.jsonl"
           $proc = Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @(
             "-NoProfile","-File","`"$PWD/tools/monitor_mt5.ps1`"",
             "-Terminal","`"$env:MT5_TERMINAL`"","-DataDirectory","`"$(Split-Path $env:MT5_TERMINAL)`"",
-            "-OutputPath","`"$health`"") -Wait -PassThru
+            "-OutputPath","`"$health`"",
+            "-HistoryPath","`"$history`"") -Wait -PassThru
           $status = Get-Content $health -Raw | ConvertFrom-Json
           if ($proc.ExitCode -ne 2 -or $status.status -ne "terminal_not_running" -or $status.verified_ea_operation -ne $false) {
             throw "Health monitor did not fail closed in the stopped-terminal smoke test."
           }
+          $recorded=@(Get-Content -LiteralPath $history)
+          if ($recorded.Count -ne 1 -or ($recorded[0] | ConvertFrom-Json).status -ne "terminal_not_running") {
+            throw "Monitor did not retain the failed observation."
+          }
           ./tests/heartbeat_reader_test.ps1
           ./tests/mt5_readiness_test.ps1
-          ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -WhatIf
+          ./tools/install_monitor_task.ps1 -Terminal $env:MT5_TERMINAL -DataDirectory (Split-Path $env:MT5_TERMINAL) -OutputPath $health -HistoryPath $history -WhatIf
           Write-Output "PASS: monitor reported stopped terminal and task preview made no changes."

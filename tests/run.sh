@@ -39,3 +39,5 @@ python3 tests/h4_selection_test.py
 python3 tests/verify_mt5_report_test.py
 
 python3 tests/summarize_native_reports_test.py
+
+python3 tests/verify_demo_history_test.py

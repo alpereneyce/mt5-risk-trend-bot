@@ -6,6 +6,8 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 
 > **Sürüm: 0.8 / eğitim amaçlı prototip.** Altı yeni piyasada 68.285 H1 mumdan 15.826 tamamlanmış H4 grup üretildi; 8 aday ve 3 maliyet senaryosu incelendi. Seçim kapısını hiçbir aday geçmedi, risk varsayılanları korunuyor. Demo için yerel heartbeat ve Windows gözlem görevi eklendi. [v0.8 araştırma raporu](docs/RESEARCH_V08.md) · [VPS planı](docs/VPS_RUNBOOK.md). [v0.8 gerçek MetaEditor derlemesi ve Windows gözlem testleri](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53038757626) başarılı (0 hata, 0 uyarı); aynı koşuda tester yeniden rapor üretmedi. Gerçek broker raporu ve Pine Editor doğrulaması ayrı kabul kapılarıdır. **CI düzeltmesi (1 Ocak 2027):** [kontrollü tanılama ve demo bağlantısı kanıtı](docs/MT5_TESTER_DIAGNOSIS.md); temiz Windows runner’da demo oturumu olmadığı doğrudan ölçüldü. Gerçek tester raporu olmadan başarılı sayılmaz. Demo bağlantısı ve geçmiş veri yükleme daha sonra doğrulandı; EURUSD/H4 için gerçek rapor oluştu, gerçek tick modeli günlüklerle doğrulandı. Tam dönem (2025.01.01–2026.12.30) 27 Mayıs 2025 tarihli 599 dakikalık broker tick boşluğu nedeniyle katı kabulden geçmedi ([kanıt](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131612305/artifacts/18397064927)). **İlk katı gerçek tick doğrulaması başarılı:** [2025.05.28–2026.12.30 EURUSD/H4](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131911880), %100 history quality, 63.654.341 tick, 48 simüle işlem, sıfır geri dönüş bildirimi. Gerçek rapor doğrulandı; bu tam dönem veya kârlılık onayı değildir. [Telefondan aynı testin tekrarı](docs/MT5_TESTER_DIAGNOSIS.md#6-kök-neden-27-mayıs-2025-eurusd-tick-geçmişindeki-boşluk).
 
+> **Çoklu piyasa doğrulaması:** [EURUSD, GBPUSD, XAUUSD ve US500 için gerçek MT5 raporları, güvenli performans tablosu ve demo gözlem kanıtı](docs/MULTI_MARKET_VALIDATION.md). 2025.05.28–2026.12.30 ortak pencere; dört raporda %100 history quality ve sıfır fallback bildirimi. GBPUSD ve US500 zarar gösterdi, kârlılık garantisi yok. 110 saniyelik gerçek demo EA gözlemi geçti; 7/24 çalışma/forward emir testi değildir. Broker verisi ve Pine oturumu kısıtları belgede açık.
+
 ![RiskTrend mimarisi: telefon, VPS, demo sunucu, sinyal ve risk motoru](docs/images/architecture.png)
 
 ## İçindekiler
@@ -22,6 +24,7 @@ RiskTrend, MT5 üzerinde otomatik işlem mekanizmasını öğrenmek ve trend str
 - [v0.6 çok yıllı ileri test ve parametre araştırması](docs/RESEARCH_V06.md)
 - [Gerçek MetaEditor, MT5 ve Pine doğrulama adımları](docs/NATIVE_VALIDATION.md)
 - [Strategy Tester hatası: kanıtlar ve ücretsiz demo doğrulama akışı](docs/MT5_TESTER_DIAGNOSIS.md)
+- [Çoklu piyasada gerçek MT5 testleri ve performans tablosu](docs/MULTI_MARKET_VALIDATION.md)
 - [Risk yönetimi](#risk-yönetimi)
 - [Telefonla kurulum](#telefonla-kurulum)
 - [Parametreler](#parametreler)
@@ -262,7 +265,7 @@ tools/
 
 ## Sınırlamalar ve sonraki adımlar
 
-- Linux çalışma alanında MT5 yoktur; Windows GitHub Actions üzerinden gerçek MetaEditor derlemesi 0 hata/0 uyarı ile doğrulandı. Native Strategy Tester 2025.05.28–2026.12.30 EURUSD/H4 için gerçek broker raporunu doğruladı; tam aralık, diğer piyasalar, performans incelemesi, demo forward ve Pine Editor derlemesi ayrı doğrulama gerektirir.
+- Linux çalışma alanında MT5 yoktur; Windows GitHub Actions üzerinden gerçek MetaEditor derlemesi 0 hata/0 uyarı ile doğrulandı. Native Strategy Tester 2025.05.28–2026.12.30 EURUSD, GBPUSD, XAUUSD, US500 için gerçek broker raporlarını doğruladı ve performans metriklerini ölçtü. Kârlılık, tam aralık, kripto/enerji verisi, 7/24 demo forward ve Pine Editor derlemesi ayrı kalan kabul kapılarıdır.
 - Demo ve tester dışında işlem açmaz. Gerçek hesap için sürüm yoktur. Telefon uygulamasının içinde EA çalışmaz.
 - Demo taraması 1 saniyelik timer ile çalışır; Strategy Tester'da ana grafik OnTick olaylarına bağlıdır. Birçok sembolün zaman senkronizasyonu, kotasyonlar ve işlem saatleri broker'a bağlıdır. Çok sembollü test ayrı doğrulanmalıdır.
 - Günlük başlangıç ve zirve, botun gözlemlediği özkaynağa dayanır; bot kapalıyken görülen gün içi değerleri yeniden oluşturmaz. Para yatırma/çekme veya başka bot/terminal işlemleri hesabı bozabilir. MT5 terminal global değişkenleri son erişimden yaklaşık dört hafta sonra silinebilir; terminal taşıması, silme veya çoklu sunucu arasında risk durumu otomatik aktarılmaz. Tek demo hesap, tek terminal kullan.

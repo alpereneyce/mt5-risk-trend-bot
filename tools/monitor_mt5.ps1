@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Terminal,
     [Parameter(Mandatory=$true)][string]$DataDirectory,
     [string]$OutputPath = (Join-Path $env:LOCALAPPDATA "RiskTrend\health.json"),
+    [string]$HistoryPath="",
     [ValidateRange(1,1440)][int]$StaleMinutes=60,
     [ValidateRange(45,600)][int]$HeartbeatMaxSeconds=120
 )
@@ -28,6 +29,13 @@ $status=$read.status;$heartbeatAge=$read.age;$fresh=$read.fresh;$report=$read.re
 $result = @{timestamp_utc=$now.ToString("o");status=$status;process_count=$proc.Count;journal_age_minutes=$age;journal_stale=($null -eq $age -or $age -gt $StaleMinutes);heartbeat_age_seconds=$heartbeatAge;heartbeat_fresh=$fresh;ea_self_report=$report;verified_broker_connection=$false;verified_ea_operation=$false}
 $parent = Split-Path -Parent $OutputPath
 if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+if ($HistoryPath -and [IO.Path]::GetFullPath($HistoryPath) -eq [IO.Path]::GetFullPath($OutputPath)) {throw "HistoryPath must be separate from OutputPath."}
 $result | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $OutputPath -Encoding utf8
+if ($HistoryPath) {
+    $historyParent=Split-Path -Parent $HistoryPath
+    if ($historyParent) {New-Item -ItemType Directory -Force -Path $historyParent | Out-Null}
+    # Only the existing sanitized self-report, including failed observations.
+    $result | ConvertTo-Json -Depth 3 -Compress | Add-Content -LiteralPath $HistoryPath -Encoding utf8
+}
 $result | ConvertTo-Json -Depth 3
 if ($status -notin @("demo_monitor_only","demo_scan_reported")) { exit 2 }
