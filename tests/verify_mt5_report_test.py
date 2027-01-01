@@ -24,6 +24,10 @@ class Gate(unittest.TestCase):
     def test_invalid(self):
         for a,b in [("EURUSD","GBPUSD"),("RiskTrend</td>","WrongExpert</td>"),("2026.12.30","2026.12.29"),("InpEnableEntries=true","InpEnableEntries=false"),("100%","98%"),("200 000","0"),("Total Trades:","Unknown:")]:
             with self.subTest(a=a):self.assertFalse(self.check(BASE.replace(a,b))["matched_report"])
+    def test_wrong_order_or_extra_date(self):
+        for html in (BASE.replace("2025.01.01 - 2026.12.30","2026.12.30 - 2025.01.01"),
+                     BASE.replace("2025.01.01 - 2026.12.30","2025.01.01 - 2025.02.02 - 2026.12.30")):
+            self.assertFalse(self.check(html)["matched_report"])
     def test_no_model(self):
         self.assertFalse(self.check(BASE.replace("Every tick based on real ticks","Every tick"))["report_explicit_real_tick_model"])
     def test_empty(self):

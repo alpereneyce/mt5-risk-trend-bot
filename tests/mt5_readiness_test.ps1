@@ -31,4 +31,18 @@ try {
     $actual=Read-Mt5LogScan (Get-Item -LiteralPath $tmp) $offset "new-tag"
     if (!$actual.complete -or !$actual.generated_tick_fallback_seen -or $actual.fallback_notice_count -ne 1) {throw "Fallback notice not detected"}
 } finally {Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}
-Write-Output "PASS: readiness classification, exit code, large new-log isolation and fallback evidence."
+$event=Get-Mt5FallbackEvent "2027.01.01 11:11:00 Core 01 EURUSD : 2025.01.02 23:59 - real ticks discarded for 12 minutes out of 1437 total minute bars within a day"
+if (!$event -or $event.scope -ne "day_minutes" -or $event.from -ne "2025.01.02" -or $event.minutes -ne 12 -or $event.total_minutes -ne 1437) {throw "Daily fallback parsing failed"}
+$event=Get-Mt5FallbackEvent "Core 01 EURUSD : 2025.01.01 00:00 - 2026.12.30 00:00 real ticks absent for 23 minutes of 700000 total minute bars, every tick generation used"
+if (!$event -or $event.scope -ne "interval_minutes" -or $event.to -ne "2026.12.30" -or $event.minutes -ne 23 -or $event.kind -ne "absent") {throw "Interval fallback parsing failed"}
+$event=Get-Mt5FallbackEvent "EURUSD : 2025.01.02 23:59 - no real ticks within a day"
+if (!$event -or $event.scope -ne "whole_day" -or $event.kind -ne "absent") {throw "Whole day parsing failed"}
+if (Get-Mt5FallbackEvent "private login 987654 real ticks absent for 2 minutes") {throw "Unscoped data must not escape"}
+if ((Get-Mt5TestWindow "2025.01.01" "2026.12.30").scope -ne "full_period") {throw "Full scope wrong"}
+if ((Get-Mt5TestWindow "2026.01.01" "2026.12.30").scope -ne "diagnostic_subset") {throw "Subset scope wrong"}
+foreach ($invalid in @(@("2024.12.31","2026.12.30"),@("2026.01.01","2026.02.01"),@("2026.01.01","2026.12.31"),@("2026.02.30","2026.12.30"),@("bad","2026.12.30"))) {
+    $rejected=$false
+    try { $null=Get-Mt5TestWindow $invalid[0] $invalid[1] } catch {$rejected=$true}
+    if (!$rejected) {throw "Invalid dates accepted"}
+}
+Write-Output "PASS: readiness, large-log isolation, dated fallback evidence and strict test window validation."

@@ -2,6 +2,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Terminal,
     [Parameter(Mandatory=$true)][string]$Expert,
     [ValidateSet("EURUSD")][string]$Symbol="EURUSD",
+    [string]$TestFrom="2025.01.01",
+    [string]$TestTo="2026.12.30",
     [ValidateRange(30,3600)][int]$TimeoutSeconds=180,
     [string]$OutputDirectory=(Join-Path $PWD "native-tester-output"),
     [switch]$DisposableCi,
@@ -15,8 +17,9 @@ $expert=(Resolve-Path -LiteralPath $Expert).Path
 $root=Split-Path -Parent $terminal
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $out=(Resolve-Path -LiteralPath $OutputDirectory).Path
+$window=Get-Mt5TestWindow $TestFrom $TestTo
 $status=[ordered]@{
-    schema=2;status="blocked_not_started";symbol=$Symbol;period="H4";model=4;from="2025.01.01";to="2026.12.30"
+    schema=2;status="blocked_not_started";symbol=$Symbol;period="H4";model=4;from=$window.from;to=$window.to;scope=$window.scope
     credential_fields_supplied=[bool]$UseDemoSecrets;report_exists=$false;report_verified=$false;launch=$null;readiness=$null;readiness_checks=$null;configuration=$null;report_validation=$null
 }
 $tag="risktrend-"+[Guid]::NewGuid().ToString("N")
@@ -65,8 +68,8 @@ Period=H4
 Model=4
 ExecutionMode=0
 Optimization=0
-FromDate=2025.01.01
-ToDate=2026.12.30
+FromDate=$($window.from)
+ToDate=$($window.to)
 ForwardMode=0
 Deposit=10000
 Currency=USD
@@ -86,7 +89,7 @@ Visual=0
     if ($status.report_exists -and $status.launch.terminal_exited -and $status.launch.exit_code -eq 0) {
         # The unique report never goes to the public artifact. No raw account data is returned.
         Copy-Item -LiteralPath $report -Destination (Join-Path $out "report.htm") -Force
-        $verification=& python (Join-Path $PSScriptRoot "verify_mt5_report.py") $report --symbol $Symbol
+        $verification=& python (Join-Path $PSScriptRoot "verify_mt5_report.py") $report --symbol $Symbol --from-date $window.from --to-date $window.to
         if ($LASTEXITCODE -ne 0) {throw "Report verifier failed."}
         $v=$verification | ConvertFrom-Json
         $status.report_validation=$v
@@ -97,6 +100,8 @@ Visual=0
         # Any detected generated-tick fallback prevents automatic acceptance.
         if ($v.matched_report -and $modelEvidence -and !$journal.generated_tick_fallback_seen -and !$journal.log_evidence_incomplete -and !($checks.Values -contains $false)) {
             $status.report_verified=$true;$status.status="verified_report_manual_performance_review_required"
+        } elseif ($v.matched_report -and $modelEvidence -and !$journal.log_evidence_incomplete -and $journal.generated_tick_fallback_seen) {
+            $status.status="report_created_real_tick_fallback_detected"
         } else {$status.status="report_created_unverified"}
     }
 } finally {

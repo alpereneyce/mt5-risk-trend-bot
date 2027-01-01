@@ -50,3 +50,18 @@ function Get-Mt5ReadinessBlocker($Readiness,$Checks) {
     if (!$Checks.real_tick_samples) {return "blocked_real_tick_samples"}
     return $null
 }
+
+
+# A separately labelled diagnostic interval may narrow the original research dates.
+# Keep the original default and full-history warmup, and never accept injected INI text.
+function Get-Mt5TestWindow([string]$From,[string]$To) {
+    $culture=[Globalization.CultureInfo]::InvariantCulture
+    try {
+        $start=[datetime]::ParseExact($From,"yyyy.MM.dd",$culture)
+        $end=[datetime]::ParseExact($To,"yyyy.MM.dd",$culture)
+    } catch { throw "Date inputs must be valid yyyy.MM.dd dates." }
+    if ($start -lt [datetime]"2025-01-01" -or $end -gt [datetime]"2026-12-30" -or ($end-$start).TotalDays -lt 90) {
+        throw "Use an interval of at least 90 days within 2025.01.01–2026.12.30."
+    }
+    return @{from=$start.ToString("yyyy.MM.dd",$culture);to=$end.ToString("yyyy.MM.dd",$culture);scope=$(if ($From -eq "2025.01.01" -and $To -eq "2026.12.30") {"full_period"} else {"diagnostic_subset"})}
+}

@@ -6,6 +6,14 @@ on:
         description: "Use isolated demo investor credentials from Actions secrets (never real account)"
         type: boolean
         default: false
+      test_from:
+        description: "Start date yyyy.MM.dd (full test default)"
+        type: string
+        default: "2025.01.01"
+      test_to:
+        description: "End date yyyy.MM.dd (full test default)"
+        type: string
+        default: "2026.12.30"
 permissions:
   contents: read
 jobs:
@@ -44,12 +52,14 @@ jobs:
       - name: Run real tick Strategy Tester (must produce matching report)
         shell: pwsh
         env:
+          MT5_TEST_FROM: ${{ inputs.test_from }}
+          MT5_TEST_TO: ${{ inputs.test_to }}
           MT5_DEMO_LOGIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_LOGIN || '' }}
           MT5_DEMO_SERVER: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_SERVER || '' }}
           MT5_DEMO_INVESTOR_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_demo_secrets && secrets.MT5_DEMO_INVESTOR_PASSWORD || '' }}
         run: |
           $useSecrets = '${{ github.event_name == 'workflow_dispatch' && inputs.use_demo_secrets }}' -eq 'true'
-          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -TimeoutSeconds 900
+          ./tools/run_mt5_tester.ps1 -Terminal $env:MT5_TERMINAL -Expert native-compile-output/RiskTrend.ex5 -DisposableCi -UseDemoSecrets:$useSecrets -TimeoutSeconds 900 -TestFrom $env:MT5_TEST_FROM -TestTo $env:MT5_TEST_TO
       - name: Retain only sanitized evidence
         if: always()
         uses: actions/upload-artifact@v4

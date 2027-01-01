@@ -54,7 +54,7 @@ def verify(path, symbol, from_date, to_date):
     checks={
         "expert_matches":bool(re.fullmatch(r"(?:[^\\/]+[\\/])*RiskTrend(?:\.ex5)?",fields.get("expert",""),re.I)),
         "symbol_matches":fields.get("symbol")==symbol,
-        "period_dates_match":bool(re.search(r"\bH4\b",period) and from_date in period and to_date in period),
+        "period_dates_match":bool(re.fullmatch(r"H4\s*\(\s*"+re.escape(from_date)+r"\s*[-–]\s*"+re.escape(to_date)+r"\s*\)",period)),
         "entries_input_enabled":bool(re.search(r"\bInpEnableEntries\s*=\s*true\b",cells,re.I)),
         "bars_positive":bars is not None and bars>0,
         "ticks_positive":ticks is not None and ticks>0,

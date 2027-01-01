@@ -36,10 +36,39 @@ function Get-Mt5LogFiles([string]$Root) {
     }
     return $found
 }
+# Allow-list the historical EURUSD date and integer fields of documented tester notices.
+# Never include the journal timestamp, broker/account/host names, or any raw line.
+function Get-Mt5FallbackEvent([string]$Line) {
+    $date='[0-9]{4}\.[0-9]{2}\.[0-9]{2}'
+    $time='[0-9]{2}:[0-9]{2}(?::[0-9]{2})?'
+    $prefix='(?i)\bEURUSD\s*:\s*'
+    $interval=[regex]::Match($Line,$prefix+"(?<from>$date) $time\s*-\s*(?<to>$date) $time\s+real ticks (?<kind>absent|discarded) for (?<count>[0-9]{1,9}) minutes? (?:of|out of) (?<total>[0-9]{1,9}) total minute bars")
+    if ($interval.Success) {
+        $count=[long]$interval.Groups["count"].Value;$total=[long]$interval.Groups["total"].Value
+        if ($total -le 0 -or $count -gt $total) {return $null}
+        return [ordered]@{scope="interval_minutes";kind=$interval.Groups["kind"].Value.ToLowerInvariant();from=$interval.Groups["from"].Value;to=$interval.Groups["to"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
+    }
+    $days=[regex]::Match($Line,$prefix+"(?<from>$date) $time\s*-\s*(?<to>$date) $time\s+real ticks (?<kind>absent|discarded) for (?<days>[0-9]{1,5}) whole days?")
+    if ($days.Success) {
+        return [ordered]@{scope="interval_days";kind=$days.Groups["kind"].Value.ToLowerInvariant();from=$days.Groups["from"].Value;to=$days.Groups["to"].Value;minutes=$null;total_minutes=$null;whole_days=[int]$days.Groups["days"].Value}
+    }
+    $day=[regex]::Match($Line,$prefix+"(?<day>$date) $time\s*-\s*real ticks (?<kind>absent|discarded) for (?<count>[0-9]{1,4}) minutes? (?:of|out of) (?<total>[0-9]{1,4}) total minute bars within a day")
+    if ($day.Success) {
+        $count=[int]$day.Groups["count"].Value;$total=[int]$day.Groups["total"].Value
+        if ($total -le 0 -or $total -gt 1440 -or $count -gt $total) {return $null}
+        return [ordered]@{scope="day_minutes";kind=$day.Groups["kind"].Value.ToLowerInvariant();from=$day.Groups["day"].Value;to=$day.Groups["day"].Value;minutes=$count;total_minutes=$total;whole_days=$null}
+    }
+    $whole=[regex]::Match($Line,$prefix+"(?<day>$date) $time\s*-\s*(?<kind>no real ticks|all (?:the )?real ticks discarded) within a day")
+    if ($whole.Success) {
+        $kind=if ($whole.Groups["kind"].Value -match '^no') {"absent"} else {"discarded"}
+        return [ordered]@{scope="whole_day";kind=$kind;from=$whole.Groups["day"].Value;to=$whole.Groups["day"].Value;minutes=$null;total_minutes=$null;whole_days=1}
+    }
+    return $null
+}
 function Read-Mt5LogScan($File,[long]$Offset,[string]$ExpectedExpertTag="") {
     # Stream every appended line, not just the first 256 KiB. No raw line leaves this function.
     # An oversized, replaced, still-growing or unreadable journal fails closed.
-    $scan=[ordered]@{complete=$false;lines=0;bytes=0;login_or_authorization=$false;connection_error=$false;history_error=$false;initialization_error=$false;tester_started=$false;real_tick_model_seen=$false;generated_tick_fallback_seen=$false;tester_finished=$false;unique_test_tag_seen=$false;fallback_notice_count=0}
+    $scan=[ordered]@{complete=$false;lines=0;bytes=0;login_or_authorization=$false;connection_error=$false;history_error=$false;initialization_error=$false;tester_started=$false;real_tick_model_seen=$false;generated_tick_fallback_seen=$false;tester_finished=$false;unique_test_tag_seen=$false;fallback_notice_count=0;fallback_unclassified_count=0;fallback_events=@()}
     $stream=$null;$reader=$null
     try {
         $stream=[IO.File]::Open($File.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
@@ -63,8 +92,11 @@ function Read-Mt5LogScan($File,[long]$Offset,[string]$ExpectedExpertTag="") {
             if ($line -match '(?i)initialization failed|cannot start|failed to start|critical error') {$scan.initialization_error=$true}
             # MT5's generic "ticks generated" summary is not evidence of fallback.
             # Explicit absence/discard/generation notices are conservatively treated as fallback.
-            if ($line -match '(?i)real ticks.*(absent|not available|missing|discarded)|every tick generation (?:was )?used|generated ticks (?:were )?used (?:instead|for)') {
+            if ($line -match '(?i)real ticks.*(absent|not available|missing|discarded)|no real ticks within a day|every tick generation (?:was )?used|generated ticks (?:were )?used (?:instead|for)') {
                 $scan.generated_tick_fallback_seen=$true;$scan.fallback_notice_count++
+                $event=Get-Mt5FallbackEvent $line
+                if ($event -and $scan.fallback_events.Count -lt 8000) {$scan.fallback_events+=,$event}
+                else {$scan.fallback_unclassified_count++}
             }
             if ($tagRegex -and $line -match $tagRegex) {$scan.unique_test_tag_seen=$true}
             if ($line -match '(?i)testing started|test started|start testing|testing of Experts.*started') {$scan.tester_started=$true}
@@ -77,7 +109,8 @@ function Read-Mt5LogScan($File,[long]$Offset,[string]$ExpectedExpertTag="") {
 }
 function Get-Mt5SafeEvidence([string]$Root,[datetime]$Since,$Baseline,[string]$ExpectedExpertTag="") {
     $categories=[ordered]@{login_or_authorization=$false;connection_error=$false;history_error=$false;initialization_error=$false;tester_started=$false;real_tick_model_seen=$false;generated_tick_fallback_seen=$false;tester_finished=$false;unique_test_tag_seen=$false;log_evidence_incomplete=$false}
-    $sources=[ordered]@{terminal_logs=0;tester_logs=0;agent_logs=0;mql_logs=0;fresh_log_lines=0;fresh_log_bytes=0;incomplete_log_files=0;fallback_notice_count=0;matched_data_roots=@(Get-Mt5DataRoots $Root).Count}
+    $sources=[ordered]@{terminal_logs=0;tester_logs=0;agent_logs=0;mql_logs=0;fresh_log_lines=0;fresh_log_bytes=0;incomplete_log_files=0;fallback_notice_count=0;fallback_unclassified_count=0;matched_data_roots=@(Get-Mt5DataRoots $Root).Count}
+    $fallbackByKey=@{}
     foreach ($item in @(Get-Mt5LogFiles $Root)) {
         $file=$item.file
         $offset=0
@@ -90,6 +123,12 @@ function Get-Mt5SafeEvidence([string]$Root,[datetime]$Since,$Baseline,[string]$E
         $sources.fresh_log_lines+=$scan.lines
         $sources.fresh_log_bytes+=[Math]::Max(0,$scan.bytes)
         $sources.fallback_notice_count+=$scan.fallback_notice_count
+        $sources.fallback_unclassified_count+=$scan.fallback_unclassified_count
+        foreach ($event in $scan.fallback_events) {
+            $key=($event.Values -join "|")
+            if (!$fallbackByKey.ContainsKey($key) -and $fallbackByKey.Count -lt 8000) {$fallbackByKey[$key]=$event}
+            elseif (!$fallbackByKey.ContainsKey($key)) {$sources.fallback_unclassified_count++}
+        }
         foreach ($name in @("login_or_authorization","connection_error","history_error","initialization_error","generated_tick_fallback_seen")) {
             if ($scan[$name]) {$categories[$name]=$true}
         }
@@ -114,7 +153,7 @@ function Get-Mt5SafeEvidence([string]$Root,[datetime]$Since,$Baseline,[string]$E
             $events+=@{id=$e.Id;exception_code=$code;module_name=$module}
         }
     } catch { }
-    return @{log_sources=$sources;categories=$categories;application_event_hints=$events}
+    return @{log_sources=$sources;categories=$categories;fallback_events=@($fallbackByKey.Values | Sort-Object from,to,scope,kind);application_event_hints=$events}
 }
 function Invoke-Mt5Launch([string]$Terminal,[string[]]$Arguments,[int]$TimeoutSeconds,[string]$WorkingDirectory,[string]$ExpectedExpertTag="") {
     $baseline=@{}
