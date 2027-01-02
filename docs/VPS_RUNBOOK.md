@@ -1,6 +1,6 @@
 # Windows VPS / 7 gün 24 saat demo işletim planı
 
-**Kalıcı VPS sağlanmadı, ücretli hizmet açılmadı.** Yetkili demo investor bağlantısı geçici CI runner üzerinde doğrulandı; kalıcı dağıtım yapılmadı. Bu plan mevcut bir Windows VPS veya sürekli açık Windows bilgisayar gerektirir. Telefon yalnızca uzaktan izler. Piyasalar işlem saatlerinde açıktır; sürekli süreç çalışması sürekli işlem anlamına gelmez.
+**Kalıcı VPS sağlanmadı, ücretli hizmet açılmadı.** Yetkili demo investor bağlantısı geçici CI runner üzerinde doğrulandı; 2 Ocak 2027’de kullanıcının Windows masaüstünde [ilk yerel salt gözlem örneği](WINDOWS_DEMO_SETUP.md#ilk-yerel-gözlem--2-ocak-2027) görüldü. 168 saatlik kabul bekliyor; VPS kurulmadı. Bu plan mevcut bir Windows VPS veya sürekli açık Windows bilgisayar gerektirir. Telefon yalnızca uzaktan izler. Piyasalar işlem saatlerinde açıktır; sürekli süreç çalışması sürekli işlem anlamına gelmez.
 
 1. Operatör Windows VPS'de resmi MT5 kurar ve yalnızca ayrı **demo** hesabıyla giriş yapar. Parola, hesap numarası, lisans veya sunucu adresi depoya yazılmaz.
 2. Native compile artifact'ından doğrulanmış EX5 kullan veya [native kurulum](NATIVE_VALIDATION.md) ile derle. Demo terminalinde tek grafik/tek örnek; otomatik giriş kapalı, günlük ve zirve limitleri korunur.
@@ -50,4 +50,4 @@ Bu görev mevcut Windows kullanıcısının interaktif oturumunda her 5 dakikada
 python tools/verify_demo_history.py "C:\RiskTrend\demo-week-01.jsonl"
 ```
 
-Doğrulayıcı en az 168 saatlik kronolojik kayıt, en çok 10 dakikalık örnek aralığı, tek terminal ve tüm örneklerde taze, bağlı, girişler kapalı, risk durumu sağlıklı EA öz bildirimini ister. Kayıp/sağlıksız örnek varsa çıkış 2. Düzgün sonuç dahi her saniyenin kesintisiz çalıştığını veya bağımsız broker/işlem yürütme başarısını kanıtlamaz; yalnız örneklenmiş gözlem zincirini doğrular. Kaydı yerel tut, hesap bilgisi ekleme. Gerçek 7 günlük kayıt henüz elde edilmedi; sentetik doğrulama testleri ve CI durdurulmuş-terminal kayıt deneyi bunun yerini tutmaz.
+Doğrulayıcı en az 168 saatlik kronolojik kayıt, en çok 10 dakikalık örnek aralığı, tek terminal ve tüm örneklerde taze, bağlı, girişler kapalı, risk durumu sağlıklı EA öz bildirimini ister. Kayıp/sağlıksız örnek varsa çıkış 2. Düzgün sonuç dahi her saniyenin kesintisiz çalıştığını veya bağımsız broker/işlem yürütme başarısını kanıtlamaz; yalnız örneklenmiş gözlem zincirini doğrular. Kaydı yerel tut, hesap bilgisi ekleme. Yerel ilk örnek 2 Ocak 2027’de görüldü; tam 7 günlük kayıt henüz elde edilmedi; sentetik doğrulama testleri ve CI durdurulmuş-terminal kayıt deneyi bunun yerini tutmaz.

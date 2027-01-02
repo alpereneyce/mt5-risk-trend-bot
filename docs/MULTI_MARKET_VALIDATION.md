@@ -42,7 +42,7 @@ Tüm dört raporda gerçek tick modeli ve günlüklerin tam okunması doğruland
 
 ## Gerçek demo gözlem kanıtı
 
-[#8](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53133301810/artifacts/18398858982) ve [#9](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53134198373/artifacts/18399931201) normal EURUSD demo grafiğinde gerçek RiskTrend EA'yı çalıştırdı. #9 `demo-observation.json`: 110,48 sn, dört taze heartbeat, ilk-son arası 90 sn, süreç gözlem boyunca ayakta, sağlıksız heartbeat yok, girişler ve normal grafik işlem izni kapalı. `verified_bounded_demo_monitor=true`. **Gerçek canlı emir veya 7/24 çalışma testi değildir.** Runner bittiğinde terminal kapanır. Ücretsiz sürekli çalışma için mevcut Windows bilgisayarı açık tutmak veya operatörün zaten sahip olduğu uygun Windows host gerekli. Yeni JSONL tarihçe seçeneği ve 168 saatlik örneklenmiş gözlem doğrulayıcısı ([kurulum](VPS_RUNBOOK.md)) hazır; gerçek 7 günlük kayıt bekliyor. Telefon tek başına MQL5 EA çalıştırmaz.
+[#8](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53133301810/artifacts/18398858982) ve [#9](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53134198373/artifacts/18399931201) normal EURUSD demo grafiğinde gerçek RiskTrend EA'yı çalıştırdı. #9 `demo-observation.json`: 110,48 sn, dört taze heartbeat, ilk-son arası 90 sn, süreç gözlem boyunca ayakta, sağlıksız heartbeat yok, girişler ve normal grafik işlem izni kapalı. `verified_bounded_demo_monitor=true`. **Gerçek canlı emir veya 7/24 çalışma testi değildir.** Runner bittiğinde terminal kapanır. Ücretsiz sürekli çalışma için mevcut Windows bilgisayarı açık tutmak veya operatörün zaten sahip olduğu uygun Windows host gerekli. Yeni JSONL tarihçe seçeneği ve 168 saatlik örneklenmiş gözlem doğrulayıcısı ([kurulum](VPS_RUNBOOK.md)) hazır; 2 Ocak 2027’de [Windows masaüstü kurulumu ve ilk sağlıklı yerel örnek](WINDOWS_DEMO_SETUP.md#ilk-yerel-gözlem--2-ocak-2027) ekran görüntüsüyle belgelendi; tam 7 günlük JSONL kayıt kabulü bekliyor. Telefon tek başına MQL5 EA çalıştırmaz.
 
 ## TradingView doğrulama durumu
 
@@ -64,7 +64,7 @@ Gözlemde dört grafikte derlemeyi engelleyen hata veya görünür runtime hatas
 - Tam dönem EURUSD'de 27 Mayıs 2025 gerçek tick verisi 599 dakika eksik: [orijinal kanıt](https://github.com/alpereneyce/mt5-risk-trend-bot/actions/runs/53131612305/artifacts/18397064927). Broker geçmişi tamamlanmadan tam dönem kabulü verilmez.
 - Kripto için erişilebilir demo broker + doğru sembol ve geçmiş tick verisi gerekir; mevcut demo investor hesabına gerçek işlem izni verilmez.
 - WTI gerçek tick kapsamı ancak seans örnekleri ve gerçek raporla kanıtlanabilir.
-- Sürekli gözlem/forward için kalıcı host ve gözlem süresi gerekir; Pine derleme/görsel kontrol geçti, H4 Bar Replay ücretsiz plan sınırlamasından dolayı tamamlanmadı.
+- Sürekli gözlem kullanıcının masaüstünde başladı; 168 saatlik JSONL doğrulaması ve ayrı forward emir testi bekliyor. Kalıcı VPS yok; Pine derleme/görsel kontrol geçti, H4 Bar Replay ücretsiz plan sınırlamasından dolayı tamamlanmadı.
 
 
 ## Seans örneklemesi son WTI sonucu
